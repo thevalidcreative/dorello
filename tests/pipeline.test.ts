@@ -9,10 +9,10 @@ import { clicks, render, type TNote } from './synth'
 const FILE: Partial<Record<ModelId, string>> = { pitch: 'basic_pitch', drums: 'oaf_drums', beat: 'beat_this_small0', tagger: 'yamnet' }
 const loaded = new Map<ModelId, ReturnType<typeof nodeInfer>>()
 const model = (id: ModelId) => { if (!loaded.has(id)) loaded.set(id, nodeInfer(`public/models/${FILE[id]}.onnx`, 2)); return loaded.get(id)! }
-const run = (stems: Partial<Record<StemId, Float32Array>>, x: { separated?: boolean; model?: typeof model; signal?: AbortSignal } = {}) => {
+const run = (stems: Partial<Record<StemId, Float32Array>>, x: { separated?: boolean; model?: typeof model; signal?: AbortSignal; whole?: boolean } = {}) => {
   const list = Object.values(stems), mix = new Float32Array(list[0].length)
   for (const s of list) for (let i = 0; i < mix.length; i++) mix[i] += s[i]
-  return analyse({ sampleRate: 22050, mix, separated: x.separated ?? false, stem: (id) => stems[id] ?? null }, { model: x.model ?? model, progress: () => {}, signal: x.signal } as Parameters<typeof analyse>[1])
+  return analyse({ sampleRate: 22050, mix, separated: x.separated ?? false, whole: x.whole, stem: (id) => (x.whole ? (id === 'piano' || id === 'drums' ? mix : null) : stems[id] ?? null) }, { model: x.model ?? model, progress: () => {}, signal: x.signal } as Parameters<typeof analyse>[1])
 }
 // C F G C, two bars each way: known chords, key and bass.
 const roots = [60, 65, 67, 60, 57, 65, 67, 60], bar = 2
@@ -30,6 +30,13 @@ describe('full pipeline on synthetic audio', () => {
     expect(roots.filter((r, i) => at(0.5 + i * bar + 1)?.root === r % 12).length).toBeGreaterThanOrEqual(7)
     expect([60, 120].some((x) => Math.abs(a.rhythm.bpm - x) < 2)).toBe(true)
     for (const n of a.notes) { expect(n.confidence).toBeGreaterThan(0); expect(n.confidence).toBeLessThanOrEqual(1); expect(n.end).toBeGreaterThan(n.start) }
+  })
+  it('reads a whole song without separating it', async () => {
+    const a = await run({ bass: render(bass, D, 22050), piano: render(chordNotes, D, 22050) }, { whole: true })
+    expect(new Set(a.notes.map((n) => n.stem))).toEqual(new Set(['piano']))
+    expect(scoreNotes([...bass, ...chordNotes], a.notes).f1).toBeGreaterThan(0.7)
+    expect(a.key.best).toMatchObject({ tonic: 0, mode: 'major' })
+    expect(roots.filter((r, i) => a.chords.find((c) => 0.5 + i * bar + 1 >= c.start && 0.5 + i * bar + 1 < c.end)?.root === r % 12).length).toBeGreaterThanOrEqual(7)
   })
   it('does not invent notes in silence or noise', async () => {
     await expect(run({ piano: new Float32Array(22050 * 8) })).rejects.toThrow(/silent/)

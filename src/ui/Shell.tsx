@@ -4,7 +4,7 @@ import { useJob } from '../state/job'
 import { useStudio } from '../state/studio'
 
 export function Logo({ compact }: { compact?: boolean }) {
-  return <Link to="/" className="flex shrink-0 items-center gap-2 font-bold" aria-label="Dorelo home"><img src="/icon.svg" alt="" className="size-5" /><span className={compact ? 'max-xl:hidden' : ''}>Dorelo</span></Link>
+  return <Link to="/" className="flex shrink-0 items-center gap-2 font-bold" aria-label="Dorello home"><img src="/icon.svg" alt="" className="size-5" /><span className={compact ? 'max-xl:hidden' : ''}>Dorello</span></Link>
 }
 /** Frame for everything except the workspace. */
 export function Shell({ children }: { children: ReactNode }) {

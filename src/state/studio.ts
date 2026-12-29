@@ -40,7 +40,7 @@ export interface StudioState {
   close(): void
   setStems(stems: Record<StemId, PcmStereo>): void
   setAnalysis(a: Analysis): void
-  patch(p: Partial<Pick<Project, 'name' | 'keyOverride' | 'stemNames' | 'audioBytes'>>): void
+  patch(p: Partial<Pick<Project, 'name' | 'keyOverride' | 'stemNames' | 'audioBytes' | 'quick'>>): void
   channel(id: StemId, c: Partial<ChannelState>): void
   setOriginal(v: boolean): void
   setMetronome(v: boolean): void

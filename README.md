@@ -1,4 +1,4 @@
-# Dorelo
+# Dorello
 
 Upload a song, split it into instruments, see every note in Do Re Mi, and play along.
 
@@ -28,7 +28,7 @@ npm run lint
 - **Plays** the recording, the detected notes or both, at 0.5× to 1.5× without changing pitch, with loops and a metronome.
 - **Edits**: move, resize, add, delete and confirm notes, change the key, halve or double the tempo reading. Undo works
   throughout.
-- **Exports** MIDI (one track per part, General MIDI drums), WAV stems, CSV, JSON and a `.dorelo` project file that
+- **Exports** MIDI (one track per part, General MIDI drums), WAV stems, CSV, JSON and a `.dorello` project file that
   opens again on another computer.
 
 Keyboard: Space plays, ←/→ move by a beat, ↑/↓ move selected notes by a semitone (Shift for an octave), Delete removes,
@@ -63,10 +63,11 @@ src/pages/ ui/   React interface
 
 | Job | Method |
 | --- | --- |
-| Separation | HT-Demucs 6-stem, 7.8 s overlapping windows, ONNX Runtime Web (WebGPU or multi-threaded WASM) |
+| Separation | HT-Demucs 6-stem, 7.8 s overlapping windows, ONNX Runtime Web (multi-threaded WASM by default, WebGPU optional) |
 | Bass and vocals | pitch tracking of one line at a time |
 | Guitar, keyboard, other | Basic Pitch, with our own onset timing, harmonic and octave checks, and removal of sound leaked from other parts |
 | Drums | Onsets and Frames (E-GMD), plus onset checks |
+| Chords | read from the whole recording, which is more accurate than from separated parts |
 | Beats and bars | Beat This! small |
 | "What does this stem sound like" | YAMNet |
 | Spectral features | Meyda |
@@ -81,7 +82,15 @@ processor build, 285 MB for the graphics card build. The other four (about 20 MB
 Hugging Face sends the CORS headers the browser needs. Licences are in [LICENSES.md](LICENSES.md).
 
 Separation on the processor needs about 2.5 GB of free memory. If that is not available the app retries in a slower mode
-that needs about 1 GB. "One instrument" mode skips separation and its download.
+that needs about 1 GB. 
+
+There are three ways to read a recording:
+
+| | Finds | Needs |
+| --- | --- | --- |
+| Split into instruments | notes for each of six parts, drums, key, chords, beat | a computer, the 136 MB download |
+| Whole song (default on phones and tablets) | all pitched notes together, drums, key, chords, beat | about 0.5 GB of memory, no large download |
+| Solo instrument | notes, key and chords of a solo recording | the same |
 
 ## Confidence
 
@@ -107,9 +116,10 @@ All of it is sampled instruments playing MIDI, because that is where the true no
 the ten Slakh songs, were also used while tuning, so expect new songs to do no better than this. On Slakh, ignoring the
 octave lifts the bass median to 61.
 
-On our three songs the key was right, chord roots matched 99% or more of the time, full chord names 80–91%, and
+On our three songs the key was right, chord roots matched 99% or more of the time, full chord names 93–100%, and
 the key change in the third was found within half a second. Tempo was within 0.2% on 12 of the 13 songs and wrong on
-one (129 BPM instead of 100). There was no recording with known sung notes, so vocal accuracy is **not measured**.
+one (129 BPM instead of 100). Read as a whole song, chords and keys were as good on the same three songs, and note F1 for all pitched parts together was
+53–73 (36–59 on four of the Slakh songs). There was no recording with known sung notes, so vocal accuracy is **not measured**.
 Slakh2100 is CC BY-NC-SA and is not included here.
 
 To repeat this, render songs with known notes and score them:
@@ -130,8 +140,10 @@ npm run validate -- OUT pop_G --stems         # clean stems
 - The model has no organ, strings or brass output. Those land in keyboard, guitar or other, and the app says what the
   stem sounds like instead of claiming an instrument.
 - Sections are named Verse and Chorus only when there is singing. Otherwise they are Part A, Part B and so on.
-- The **WebGPU** path has not been run on a real graphics card. If it fails, the app falls back to the processor.
-- Tested in Chromium only, not in Safari or Firefox.
+- The **WebGPU** path has not been run on a real graphics card, so it is off unless chosen in Settings. If it fails, the
+  app falls back to the processor.
+- Tested in Chromium and in WebKitGTK (the engine Safari is built on), not on a real iPhone or in Firefox.
+- Splitting a song on a phone runs in a low-memory mode and the browser may still stop it.
 - Without a graphics card, analysis takes roughly twice the length of the song (measured on 4 threads: 36 s song in 60 s,
   45 s in 79 s). There is no length limit, but songs over 10 minutes need a lot of memory and are untested.
 - The tempo is sometimes read at double or half speed. Theory has buttons to correct it.

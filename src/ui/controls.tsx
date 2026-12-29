@@ -24,7 +24,7 @@ export function Segmented<T extends string | number>({ label, value, options, on
 }
 export function Select<T extends string>({ label, value, options, onChange, className }: { label: string; value: T; options: { value: T; label: string }[]; onChange: (v: T) => void; className?: string }) {
   return (
-    <select aria-label={label} value={value} onChange={(e) => onChange(e.target.value as T)} className={clsx('h-8 min-w-0 rounded-[5px] border border-line bg-raised px-2 hover:border-[#4a5056]', className)}>
+    <select aria-label={label} value={value} onChange={(e) => onChange(e.target.value as T)} className={clsx('h-8 min-w-0 rounded-[5px] border border-line bg-raised pr-7 pl-2 hover:border-[#4a5056]', className)}>
       {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
     </select>
   )

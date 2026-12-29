@@ -1,3 +1,4 @@
+import { canShare } from '../audio/shared'
 import clsx from 'clsx'
 import { Pause, Play, Upload } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -6,7 +7,7 @@ import { MODELS } from '../engine/models/registry'
 import { STEMS } from '../engine/types'
 import { decodeFile, looksLikeAudio, toPcm, type Decoded } from '../audio/decode'
 import { player } from '../audio/player'
-import { capabilities, memoryEstimate, speeds, type Capabilities } from '../state/capabilities'
+import { capabilities, memoryEstimate, speeds, type Capabilities, isMobile } from '../state/capabilities'
 import { createProject, openProject, overviewPeaks, qualityNotes } from '../state/importSong'
 import { startJob, useJob } from '../state/job'
 import { useSettings } from '../state/settings'
@@ -30,11 +31,11 @@ export default function Home() {
   const take = async (f: File | undefined) => {
     if (!f || busy) return
     setError('')
-    const isProject = /\.(dorelo|solfa)$/i.test(f.name)
+    const isProject = /\.(dorello|dorelo|solfa)$/i.test(f.name)
     if (!isProject && !looksLikeAudio(f)) { setError(`${f.name} is not an audio file. Use MP3, WAV, FLAC, AAC, M4A or OGG.`); return }
     setBusy(isProject ? 'Opening project' : `Reading ${f.name}`)
     try {
-      if (isProject) { const p = await readProject(f, globalThis.crossOriginIsolated === true); await openProject(p.project, p.audio); nav(`/studio/${p.project.id}`); return }
+      if (isProject) { const p = await readProject(f, canShare); await openProject(p.project, p.audio); nav(`/studio/${p.project.id}`); return }
       const d = await decodeFile(f)
       setSong({ d, peaks: overviewPeaks(d.l, d.r) })
     } catch (e) { setError(e instanceof Error ? e.message : String(e)) } finally { setBusy('') }
@@ -68,7 +69,7 @@ export default function Home() {
           <section className="grid items-center gap-x-14 gap-y-8 pt-10 pb-12 lg:grid-cols-[1fr_1.05fr] lg:pt-16">
             <div>
               <h1 className="max-w-[17ch] text-[34px] leading-[1.12] font-bold tracking-[-0.01em] sm:text-[42px]">See the notes in any song, in Do Re Mi</h1>
-              <p className="mt-4 max-w-[46ch] text-[15px] text-dim">Upload a recording. Dorelo splits it into instruments, writes down the notes, finds the key and chords, and lets you slow it down and play along. Your music never leaves this computer.</p>
+              <p className="mt-4 max-w-[46ch] text-[15px] text-dim">Upload a recording. Dorello splits it into instruments, writes down the notes, finds the key and chords, and lets you slow it down and play along. Your music never leaves this device.</p>
             </div>
             <div>
               <button type="button" disabled={!!busy} onClick={() => input.current?.click()}
@@ -77,7 +78,7 @@ export default function Home() {
                 <span className="text-[17px] font-semibold" role="status">{busy || (over ? 'Drop to open' : 'Drop a song here, or browse')}</span>
                 <span className="text-dim">MP3, WAV, FLAC, AAC, M4A or OGG</span>
               </button>
-              <input ref={input} type="file" className="hidden" aria-label="Choose a song" accept="audio/*,.mp3,.wav,.flac,.aac,.m4a,.ogg,.opus,.dorelo,.solfa" onChange={(e) => { void take(e.target.files?.[0]); e.target.value = '' }} />
+              <input ref={input} type="file" className="hidden" aria-label="Choose a song" accept="audio/*,.mp3,.wav,.flac,.aac,.m4a,.ogg,.opus,.dorello,.dorelo,.solfa" onChange={(e) => { void take(e.target.files?.[0]); e.target.value = '' }} />
               <p className="mt-3 text-dim">No song at hand? <button type="button" disabled={!!busy} onClick={() => void demo()} className="text-text underline decoration-faint underline-offset-4 hover:decoration-text">Use the 35-second demo</button></p>
               {error && <div className="mt-3"><Notice tone="bad">{error}</Notice></div>}
             </div>
@@ -87,7 +88,7 @@ export default function Home() {
             <div><h2 className="mb-2 text-[18px] font-bold">What to expect</h2>
               <p className="max-w-[60ch] text-dim">Bass lines, lead melodies, tempo, key and chords usually come out well. Dense keyboard and guitar parts are harder: some notes will be missing or an octave off. Every note carries a confidence value, doubtful ones are listed for you to check, and all of them can be edited.</p></div>
             <div><h2 className="mb-2 text-[18px] font-bold">What it needs</h2>
-              <p className="max-w-[60ch] text-dim">A recent desktop browser and about 3 GB of free memory. The first song downloads a {bytes(MODELS.demucs.bytes)} separation model, or {bytes(MODELS.demucsGpu.bytes)} on computers with a supported graphics card; it is then kept for next time. After that, no connection is needed to analyse a song.</p></div>
+              <p className="max-w-[60ch] text-dim">Splitting a song into instruments needs a computer with about 3 GB of free memory, and downloads a {bytes(MODELS.demucs.bytes)} model the first time. On a phone, Whole song finds the key, chords, beat, drums and notes without splitting.</p></div>
           </section>
         </>
       )}
@@ -99,7 +100,7 @@ function Prepare({ song, onBack }: { song: { d: Decoded; peaks: number[] }; onBa
   const { d, peaks } = song
   const m = d.meta
   const nav = useNavigate()
-  const [kind, setKind] = useState<'mix' | 'single'>('mix')
+  const [kind, setKind] = useState<'mix' | 'whole' | 'single'>(isMobile() ? 'whole' : 'mix')
   const [inst, setInst] = useState<Exclude<SourceMode, 'mix'>>('piano')
   const [cap, setCap] = useState<Capabilities | null>(null)
   const [cached, setCached] = useState<boolean | null>(null)
@@ -107,9 +108,9 @@ function Prepare({ song, onBack }: { song: { d: Decoded; peaks: number[] }; onBa
   const backend = useSettings((s) => s.backend)
   const playing = usePlaying()
   const running = useJob((s) => s.running)
-  const gpu = backend !== 'wasm' && !!cap?.webgpu.ok
+  const gpu = backend === 'webgpu' && !isMobile() && !!cap?.webgpu.ok
   const model = MODELS[gpu ? 'demucsGpu' : 'demucs']
-  const pcm = useMemo(() => new Map([['mix', toPcm(d.l, d.r, globalThis.crossOriginIsolated === true)]]), [d])
+  const pcm = useMemo(() => new Map([['mix', toPcm(d.l, d.r, canShare)]]), [d])
   useEffect(() => { void capabilities().then(setCap) }, [])
   useEffect(() => { if (cap) void isCached(model).then(setCached) }, [cap, model])
   useEffect(() => {
@@ -127,7 +128,7 @@ function Prepare({ song, onBack }: { song: { d: Decoded; peaks: number[] }; onBa
   const notes = qualityNotes(m)
   const go = async () => {
     setGoing(true); player.pause()
-    const id = await createProject(d, peaks, kind === 'mix' ? 'mix' : inst)
+    const id = await createProject(d, peaks, kind === 'single' ? inst : 'mix', kind === 'whole')
     nav(`/studio/${id}`)
     void startJob()
   }
@@ -142,12 +143,12 @@ function Prepare({ song, onBack }: { song: { d: Decoded; peaks: number[] }; onBa
         <Clock />
       </div>
       {!!notes.length && <div className="mt-4 grid gap-2">{notes.map((n) => <Notice key={n}>{n}</Notice>)}</div>}
-      <h2 className="mt-8 mb-2 text-[16px] font-semibold">What is in this recording?</h2>
+      <h2 className="mt-8 mb-2 text-[16px] font-semibold">How should it be read?</h2>
       <div className="flex flex-wrap items-center gap-3">
-        <Segmented label="Recording type" value={kind} onChange={setKind} options={[{ value: 'mix', label: 'A full song' }, { value: 'single', label: 'One instrument' }]} />
+        <Segmented label="Reading" value={kind} onChange={setKind} options={[{ value: 'mix', label: 'Split into instruments' }, { value: 'whole', label: 'Whole song' }, { value: 'single', label: 'Solo instrument' }]} />
         {kind === 'single' && <Select label="Instrument" value={inst} onChange={setInst} options={STEMS.map((s) => ({ value: s, label: STEM_NAME[s] }))} />}
       </div>
-      <p className="mt-2 text-dim">{kind === 'mix' ? 'It will be separated into drums, bass, vocals, guitar, keyboard and everything else.' : 'Separation is skipped, which is faster and more accurate for solo recordings.'}</p>
+      <p className="mt-2 text-dim">{kind === 'mix' ? `Drums, bass, vocals, guitar, keyboard and everything else each get their own notes.${isMobile() ? ' This is heavy for a phone or tablet, and the browser may stop it. Whole song is safer here.' : ''}` : kind === 'whole' ? 'Finds the key, chords, beat, drums and all the notes together. Quick, with nothing large to download.' : 'Separation is skipped, which is faster and more accurate for solo recordings.'}</p>
       <dl className="num mt-6 grid gap-1 border-y border-line py-4 [&>div]:flex [&>div]:justify-between [&_dt]:text-dim">
         {kind === 'mix' && <div><dt>Model download</dt><dd>{cached === null ? '…' : cached ? 'Already on this device' : `${bytes(model.bytes)}, once`}</dd></div>}
         <div><dt>Runs on</dt><dd>{!cap ? '…' : kind === 'mix' && gpu ? `Graphics card (${cap.webgpu.name || 'WebGPU'})` : `Processor, ${cap.isolated ? Math.min(cap.threads, 8) : 1} ${cap.isolated && cap.threads > 1 ? 'threads' : 'thread'}`}</dd></div>

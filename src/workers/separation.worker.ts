@@ -30,7 +30,7 @@ function verified(m: Infer): Infer {
 }
 
 self.onmessage = async (ev: MessageEvent<SeparateRequest>) => {
-  const { l, r, prefer, shared } = ev.data
+  const { l, r, prefer, shared, lowMemory: small } = ev.data
   const alloc = (n: number) => new Int16Array(shared ? new SharedArrayBuffer(n * 2) : new ArrayBuffer(n * 2))
   const run = async (backend: Backend, lowMemory = false) => {
     const id = backend === 'webgpu' ? 'demucsGpu' : 'demucs'
@@ -49,8 +49,8 @@ self.onmessage = async (ev: MessageEvent<SeparateRequest>) => {
         post({ type: 'progress', stage: 'separate', fraction: 0 })
       }
     }
-    try { await run('wasm') } catch (e) {
-      if (!outOfMemory(e)) throw e
+    try { await run('wasm', small) } catch (e) {
+      if (small || !outOfMemory(e)) throw e
       post({ type: 'note', message: 'Memory is short, so separation is running in a slower low-memory mode.' })
       post({ type: 'progress', stage: 'separate', fraction: 0 })
       await run('wasm', true)

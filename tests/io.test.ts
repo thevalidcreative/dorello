@@ -83,7 +83,7 @@ describe('project files', () => {
   it('rejects damaged and foreign files', async () => {
     const f = writeProject(project, new Map([['mix', { l: new Int16Array(500), r: new Int16Array(500), gain: 1 }]]))
     await expect(readProject(f.slice(0, f.size - 100), false)).rejects.toThrow(/damaged/)
-    await expect(readProject(new Blob(['hello world, not a project']), false)).rejects.toThrow(/not a Dorelo/)
+    await expect(readProject(new Blob(['hello world, not a project']), false)).rejects.toThrow(/not a Dorello/)
     await expect(readProject(writeProject({ ...project, source: 'evil' } as unknown as Project, new Map()), false)).rejects.toThrow()
   })
   it('makes safe file names', () => { expect(safeName('a/b:c*?')).toBe('a b c'); expect(safeName('///')).toBe('song') })

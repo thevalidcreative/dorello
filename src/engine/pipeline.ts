@@ -26,6 +26,8 @@ export interface PipelineInput {
   /** Mono view of a stem, produced on demand so only one is held in memory at a time. */
   stem(id: StemId): Float32Array | null
   separated: boolean
+  /** The "piano" and "drums" inputs are the whole recording, not single instruments. */
+  whole?: boolean
   sensitivity?: Sensitivity
 }
 export interface PipelineHooks {
@@ -149,14 +151,17 @@ export async function analyse(input: PipelineInput, hooks: PipelineHooks): Promi
       notes.push(...found)
     }
     hooks.progress('classify', 0)
-    try {
+    if (!input.whole) try {
       info.instruments = await classifyInstruments(resample(x, sr, YAMNET_SR), await hooks.model('tagger'))
     } catch (e) { if (isAbort(e)) throw e; warnings.push(`Instrument identification failed for ${id}: ${msg(e)}`) }
     activity[id] = new Float32Array(0)
     hooks.progress(id, 1)
     hooks.progress('classify', infos.length / STEMS.length)
   }
-  await hooks.done?.('tagger'); await hooks.done?.('pitch')
+  await hooks.done?.('tagger')
+  // Chords are read from the whole recording: separation smears notes between parts and loses some.
+  if (input.separated && posts.length) posts.splice(0, posts.length, await basicPitchPosteriors(mix22, await hooks.model('pitch')))
+  await hooks.done?.('pitch')
   hooks.progress('classify', 1)
   // Only stems that came from one mix can leak into each other.
   if (input.separated) notes = removeBleed(notes, audio22, BP_SR).notes
@@ -173,7 +178,8 @@ export async function analyse(input: PipelineInput, hooks: PipelineHooks): Promi
   // --- Harmony ------------------------------------------------------------------------------------
   hooks.progress('harmony', 0)
   const pitched = notes.length > 0
-  const bass = notes.filter((n) => n.stem === 'bass')
+  // Read as a whole, the lowest notes stand in for the bass line.
+  const bass = notes.filter((n) => (input.whole ? n.midi < 50 : n.stem === 'bass'))
   const beatGrid = beatTimes.length >= 4 ? rhythm.beats.map((b) => b.time) : Array.from({ length: Math.floor(duration / 0.5) }, (_, i) => i * 0.5)
   const h = beatChroma(posts, bass, beatGrid, duration)
   // Bass-only recordings still have a key: fold the bass line into the pitch-class content.

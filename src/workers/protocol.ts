@@ -4,12 +4,13 @@ import type { PcmStereo } from '../engine/separation/demucs'
 import type { ModelId } from '../engine/models/registry'
 
 export type Backend = 'webgpu' | 'wasm'
-export interface SeparateRequest { l: Float32Array; r: Float32Array; prefer: Backend; shared: boolean }
+export interface SeparateRequest { l: Float32Array; r: Float32Array; prefer: Backend; shared: boolean; lowMemory: boolean }
 export interface AnalyseRequest {
   sampleRate: number
   mix: PcmStereo
   stems: Partial<Record<StemId, PcmStereo>>
   separated: boolean
+  whole: boolean
   sensitivity: Sensitivity
 }
 export type WorkerEvent =

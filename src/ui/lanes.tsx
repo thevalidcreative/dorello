@@ -129,12 +129,13 @@ export function WaveLane({ stem }: { stem: StemId }) {
   const focus = useStudio((s) => s.focus)
   const ready = useStudio((s) => s.stemsReady)
   const ch = useStudio((s) => s.channels[stem])
-  const source = useStudio((s) => s.project!.source)
+  const source = useStudio((s) => (s.project!.quick && !s.stemsReady ? 'whole' : s.project!.source))
   const a = useStudio((s) => s.project!.analysis)
   const loop = useLoop()
   const scrub = useScrub(() => useStudio.getState().setFocus(stem))
   useTimelineWheel(scrub.ref)
-  const env = useMemo(() => (ready || source !== 'mix' ? envelope(source === 'mix' ? stem : 'mix') : null), [ready, stem, source])
+  // Read as a whole, there is no waveform per part, so the lanes show what was detected.
+  const env = useMemo(() => (source === 'whole' && a ? null : ready || source !== 'mix' ? envelope(source === 'mix' ? stem : 'mix') : null), [ready, stem, source, a])
   const scale = useMemo(() => { let m = 0; if (env) for (const v of env) m = Math.max(m, v); return m > 0.02 ? 1 / Math.max(m, 0.12) : 0 }, [env])
   const ref = useCanvas((g, w, h) => {
     if (focus === stem) { g.fillStyle = '#1e2124'; g.fillRect(0, 0, w, h) }

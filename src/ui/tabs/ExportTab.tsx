@@ -57,7 +57,7 @@ export function ExportTab() {
       <Panel title="Audio stems">
         {tracks.length ? <><p className="mb-2 text-dim">Stereo WAV, 16-bit, 44.1 kHz.</p>
           <div className="flex flex-wrap gap-1.5">{tracks.map(([k, t]) => <Button key={k} disabled={!!busy} onClick={() => run(k, () => saveBlob(wavFile(t, RATE), `${base} - ${safeName(nm(k as StemId))}.wav`))}>{busy === k ? 'Saving' : nm(k as StemId)}</Button>)}</div></>
-          : <p className="text-dim">{p.source === 'mix' ? 'The separated audio is not stored with this project. Analyse the song again to create it.' : 'This project holds one instrument, so there are no stems to export.'}</p>}
+          : <p className="text-dim">{p.quick ? 'This song was read as a whole. To get a track per instrument, use Analyse again and split it.' : p.source === 'mix' ? 'The separated audio is not stored with this project. Analyse the song again to create it.' : 'This project holds one instrument, so there are no stems to export.'}</p>}
       </Panel>
       <Panel title="Tables and data">
         <div className="flex flex-wrap gap-1.5">
@@ -70,7 +70,7 @@ export function ExportTab() {
       </Panel>
       <Panel title="Project file">
         <Check label={total ? `Include audio (${bytes(total)})` : 'No audio is stored with this project'} checked={withAudio && !!total} onChange={setWithAudio} />
-        <Button className="mt-2 w-full" disabled={!!busy} onClick={() => run('p', () => saveBlob(writeProject(p, withAudio ? session.audio : new Map()), `${base}.dorelo`))}>{busy === 'p' ? 'Saving' : 'Save project file'}</Button>
+        <Button className="mt-2 w-full" disabled={!!busy} onClick={() => run('p', () => saveBlob(writeProject(p, withAudio ? session.audio : new Map()), `${base}.dorello`))}>{busy === 'p' ? 'Saving' : 'Save project file'}</Button>
         <p className="mt-2 text-dim">Open it later from the library, on this or another computer.</p>
       </Panel>
       {error && <div className="p-4"><Notice tone="bad">{error}</Notice></div>}

@@ -1,3 +1,4 @@
+import { canShare } from '../audio/shared'
 import clsx from 'clsx'
 import { PanelRight, Redo2, RefreshCw, Undo2, X } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -40,7 +41,7 @@ export default function Studio() {
         const p = await db.loadProject(id)
         if (!live) return
         if (!p) { setState('missing'); return }
-        const audio = await db.loadAudio(id, globalThis.crossOriginIsolated === true)
+        const audio = await db.loadAudio(id, canShare)
         if (!live) return
         if (useJob.getState().running) cancelJob()
         useJob.setState({ error: null })
@@ -85,7 +86,7 @@ function Workspace() {
     head.current.style.display = vis ? '' : 'none'
     head.current.style.transform = `translateX(${x}px)`
   })
-  useEffect(() => { document.title = `${p.name} – Dorelo`; return () => { document.title = 'Dorelo' } }, [p.name])
+  useEffect(() => { document.title = `${p.name} – Dorello`; return () => { document.title = 'Dorello' } }, [p.name])
   useEffect(() => {
     const f = (e: BeforeUnloadEvent) => { if (useJob.getState().running || useStudio.getState().save === 'saving') e.preventDefault() }
     addEventListener('beforeunload', f)
@@ -94,7 +95,7 @@ function Workspace() {
   // The overview's frame must start at a sensible size, whatever the screen.
   useEffect(() => { setView({ pps: Math.max(24, Math.min(90, width() / 14)) }) }, [p.id, setView, width])
 
-  const tracks: StemId[] = p.source === 'mix' ? [...STEMS] : [p.source]
+  const tracks: StemId[] = p.source !== 'mix' ? [p.source] : p.quick ? ['drums', 'piano'] : [...STEMS]
   return (
     <div className="flex h-dvh flex-col [--gutter:112px] sm:[--gutter:216px]">
       <Header p={p.name} onSide={() => setSide(!side)} side={side} onAgain={() => setAgain(true)} running={running} />
@@ -189,7 +190,7 @@ function AnalyseAgain({ onClose }: { onClose: () => void }) {
       <h2 id="again" className="mb-3 text-[17px] font-bold">Analyse again</h2>
       <p className="mb-1.5 text-dim">How readily should notes be reported?</p>
       <Segmented label="Sensitivity" className="w-full" value={sensitivity} onChange={(v: Sensitivity) => set({ sensitivity: v })} options={[{ value: 'strict', label: 'Only clear notes' }, { value: 'balanced', label: 'Balanced' }, { value: 'sensitive', label: 'Quiet notes too' }]} />
-      {p.source === 'mix' && stems && <div className="mt-3"><Check label="Also separate the instruments again (slower)" checked={sep} onChange={setSep} /></div>}
+      {p.source === 'mix' && (stems || p.quick) && <div className="mt-3"><Check label={p.quick ? 'Split it into instruments (slower, needs more memory)' : 'Also separate the instruments again (slower)'} checked={sep} onChange={setSep} /></div>}
       {!!edits && <div className="mt-3"><Notice>This replaces {edits} {edits === 1 ? 'note' : 'notes'} you corrected.</Notice></div>}
       <div className="mt-5 flex justify-end gap-2"><Button variant="quiet" onClick={() => ref.current?.close()}>Cancel</Button><Button variant="primary" onClick={() => { ref.current?.close(); void startJob({ reseparate: sep }) }}>Analyse</Button></div>
     </dialog>

@@ -1,7 +1,7 @@
 import type { ModelSpec } from '../engine/models/registry'
 
 /** Versioned model storage in the Cache API. The key contains the SHA-256, so a new build never reuses an old file. */
-const CACHE = 'dorelo-models-v1'
+const CACHE = 'dorelo-models-v1' // early name, kept so nobody downloads the model twice
 const key = (m: ModelSpec) => `https://models.dorelo.invalid/${m.id}/${m.sha256}`
 
 const open = () => (typeof caches === 'undefined' ? Promise.resolve(null) : caches.open(CACHE).catch(() => null))

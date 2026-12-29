@@ -13,6 +13,7 @@ export function StemHeader({ stem }: { stem: StemId }) {
   const focus = useStudio((s) => s.focus === stem)
   const project = useStudio((s) => s.project)!
   const audio = useStudio((s) => s.audioReady)
+  const quick = useStudio((s) => !!s.project!.quick && !s.stemsReady)
   const { channel, setFocus } = useStudio.getState()
   const stage = useJob((s) => (s.running ? s.stages.find((x) => x.id === stem) : undefined))
   const separating = useJob((s) => s.running && s.stages.some((x) => x.id === 'separate' && x.fraction < 1))
@@ -25,7 +26,7 @@ export function StemHeader({ stem }: { stem: StemId }) {
     return { n: ns.length, c: ns.reduce((s, n) => s + n.confidence, 0) / (ns.length || 1) }
   }, [a, stem])
   const meter = useRef<HTMLDivElement>(null)
-  useFrame(() => { if (meter.current) { const p = player.playing ? player.peaks[project.source === 'mix' ? stem : 'mix'] ?? 0 : 0; meter.current.style.transform = `scaleX(${Math.min(1, Math.sqrt(p))})` } })
+  useFrame(() => { if (meter.current) { const p = player.playing ? player.peaks[project.source === 'mix' && !quick ? stem : 'mix'] ?? 0 : 0; meter.current.style.transform = `scaleX(${Math.min(1, Math.sqrt(p))})` } })
   const name = project.stemNames[stem] ?? STEM_NAME[stem]
   const status = stage ? (stage.fraction >= 1 ? 'Transcribed' : stage.fraction > 0 ? `Transcribing ${pct(stage.fraction)}` : separating ? 'Separating' : 'Waiting')
     : info?.silent ? 'Not heard in this song' : stats && a ? (stats.n ? `${stats.n} ${stem === 'drums' ? 'hits' : 'notes'}, ${pct(stats.c)} confidence` : 'Nothing detected') : 'Not analysed'
@@ -36,8 +37,8 @@ export function StemHeader({ stem }: { stem: StemId }) {
       <div className="flex min-w-0 flex-1 flex-col justify-center gap-0.5 py-1 pr-2 pl-2.5">
         <div className="flex items-center gap-1">
           <button type="button" onClick={() => setFocus(stem)} aria-pressed={focus} className="min-w-0 flex-1 truncate text-left font-semibold max-sm:text-[12px] max-sm:[font-stretch:84%]" title={`${name}: ${status}`}>{name}{!!stats?.n && !stage && <span className="num ml-1.5 hidden font-normal text-faint sm:[@media(max-height:800px)]:inline">{stats.n}</span>}</button>
-          <button type="button" className={clsx(btn, ch.mute ? 'border-transparent bg-bad text-bg' : 'border-line text-dim hover:text-text')} aria-pressed={ch.mute} aria-label={`Mute ${name}`} title="Mute" onClick={() => channel(stem, { mute: !ch.mute })}>M</button>
-          <button type="button" className={clsx(btn, 'max-sm:hidden', ch.solo ? 'border-transparent bg-warn text-bg' : 'border-line text-dim hover:text-text')} aria-pressed={ch.solo} aria-label={`Solo ${name}`} title="Solo" onClick={() => { useStudio.getState().setOriginal(false); channel(stem, { solo: !ch.solo }) }}>S</button>
+          <button type="button" className={clsx(btn, 'disabled:opacity-35', ch.mute ? 'border-transparent bg-bad text-bg' : 'border-line text-dim hover:text-text')} aria-pressed={ch.mute} disabled={quick && !ch.synth} aria-label={`Mute ${name}`} title="Mute" onClick={() => channel(stem, { mute: !ch.mute })}>M</button>
+          {!quick && <button type="button" className={clsx(btn, 'max-sm:hidden', ch.solo ? 'border-transparent bg-warn text-bg' : 'border-line text-dim hover:text-text')} aria-pressed={ch.solo} aria-label={`Solo ${name}`} title="Solo" onClick={() => { useStudio.getState().setOriginal(false); channel(stem, { solo: !ch.solo }) }}>S</button>}
           <button type="button" disabled={!stats?.n || !audio} className={clsx(btn, 'disabled:opacity-35 max-sm:hidden', ch.synth ? 'border-transparent bg-text text-bg' : 'border-line text-dim enabled:hover:text-text')} aria-pressed={ch.synth} aria-label={`Play detected notes for ${name}`} title={ch.synth ? 'Playing the detected notes. Click for the recording.' : 'Playing the recording. Click for the detected notes.'} onClick={() => { useStudio.getState().setOriginal(false); channel(stem, { synth: !ch.synth, both: false }) }}>{ch.synth ? <Music2 size={13} /> : <AudioLines size={13} />}</button>
         </div>
         <div className="flex items-center gap-2 max-sm:hidden [@media(max-height:800px)]:hidden">

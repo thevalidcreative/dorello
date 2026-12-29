@@ -7,6 +7,7 @@ interface Schema extends DBSchema {
   projects: { key: string; value: Project }
   audio: { key: string; value: { l: ArrayBuffer; r: ArrayBuffer; gain: number } }
 }
+// Early name, kept so songs saved before the rename are still found.
 const db = () => openDB<Schema>('dorelo', 1, { upgrade(d) { d.createObjectStore('projects', { keyPath: 'id' }); d.createObjectStore('audio') } })
 let conn: ReturnType<typeof db> | null = null
 const get = () => (conn ??= db().catch((e) => { conn = null; throw e }))

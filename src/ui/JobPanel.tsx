@@ -20,6 +20,7 @@ export function JobPanel() {
         {j.error ? <div className="mb-4"><Notice tone="bad">{j.error}</Notice></div> : <p className="mb-4 text-dim">{audio ? 'You can listen now. Start the analysis to see the notes, key and chords.' : 'The audio for this project is no longer stored in this browser. Import the song again to analyse it.'}</p>}
         {j.error && <p className="mb-4 text-dim">{stems ? 'The separated stems are safe, so trying again continues from there.' : 'If memory is the problem, close other tabs or try a shorter excerpt.'}</p>}
         {audio && <Button variant="primary" onClick={() => void startJob()}>{j.error ? 'Try again' : 'Analyse'}</Button>}
+        {audio && !stems && p.source === 'mix' && !p.quick && <div className="mt-4"><Button onClick={() => void startJob({ quick: true })}>Analyse without splitting</Button><p className="mt-1.5 text-dim">Finds the key, chords, beat, drums and notes with far less memory.</p></div>}
       </div>
     </div>
   )

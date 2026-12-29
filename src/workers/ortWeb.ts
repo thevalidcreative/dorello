@@ -1,3 +1,4 @@
+import { canShare } from '../audio/shared'
 import type { Infer } from '../engine/models/infer'
 import { MODELS, type ModelId } from '../engine/models/registry'
 import { fetchModel } from './modelCache'
@@ -7,7 +8,7 @@ import gpuUrl from 'onnxruntime-web/ort-wasm-simd-threaded.asyncify.wasm?url'
 import gpuMjs from 'onnxruntime-web/ort-wasm-simd-threaded.asyncify.mjs?url'
 
 const abs = (u: string) => new URL(u, self.location.origin).href
-export const threads = () => (self.crossOriginIsolated ? Math.max(1, Math.min(8, navigator.hardwareConcurrency || 4)) : 1)
+export const threads = () => (canShare ? Math.max(1, Math.min(8, navigator.hardwareConcurrency || 4)) : 1)
 
 export async function loadModel(id: ModelId, onDownload: (loaded: number, total: number) => void, lowMemory = false): Promise<Infer> {
   const spec = MODELS[id]

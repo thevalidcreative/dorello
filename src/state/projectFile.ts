@@ -4,12 +4,12 @@ import { uid } from '../engine/dsp/util'
 import type { Project } from './types'
 
 /**
- * Project file: "DORELO1", a 32-bit little-endian header length, a JSON header, then raw 16-bit
+ * Project file: "DORELL1", a 32-bit little-endian header length, a JSON header, then raw 16-bit
  * little-endian PCM for each track in header order (left channel, then right).
  */
-const MAGIC = 'DORELO1'
+const MAGIC = 'DORELL1'
 /** Written before the app was renamed. The layout is the same. */
-const OLD_MAGIC = 'SOLFA1\n'
+const OLD_MAGIC = ['SOLFA1\n', 'DORELO1']
 interface Header { project: Project; tracks: { id: string; samples: number; gain: number }[] }
 
 export function writeProject(project: Project, audio: Map<string, PcmStereo>): Blob {
@@ -22,8 +22,8 @@ export function writeProject(project: Project, audio: Map<string, PcmStereo>): B
 }
 
 export async function readProject(file: Blob, shared: boolean): Promise<{ project: Project; audio: Map<string, PcmStereo> }> {
-  const bad = () => new Error('This is not a Dorelo project file, or it is damaged.')
-  if (![MAGIC, OLD_MAGIC].includes(await file.slice(0, 7).text())) throw bad()
+  const bad = () => new Error('This is not a Dorello project file, or it is damaged.')
+  if (![MAGIC, ...OLD_MAGIC].includes(await file.slice(0, 7).text())) throw bad()
   const n = new DataView(await file.slice(7, 11).arrayBuffer()).getUint32(0, true)
   if (n > file.size) throw bad()
   let h: Header

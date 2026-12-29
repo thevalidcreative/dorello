@@ -29,13 +29,20 @@ class Player {
   private jump() { this.jumps.forEach((f) => f()) }
 
   async ensure(): Promise<AudioContext> {
+    // Safari only lets sound start inside the tap itself, so the context is made and resumed before any waiting.
+    if (!this.ctx) {
+      // Without this an iPhone's silent switch mutes the page.
+      const s = (navigator as { audioSession?: { type: string } }).audioSession
+      if (s) s.type = 'playback'
+      this.ctx = new AudioContext({ sampleRate: RATE, latencyHint: 'interactive' })
+    }
+    const ctx = this.ctx
+    const resumed = ctx.state === 'running' ? null : ctx.resume()
     this.starting ??= (async () => {
-      const ctx = new AudioContext({ sampleRate: RATE, latencyHint: 'interactive' })
       await ctx.audioWorklet.addModule(workletUrl)
-      this.ctx = ctx
       this.output = ctx.createGain()
       this.output.connect(ctx.destination)
-      this.node = new AudioWorkletNode(ctx, 'dorelo-transport', { numberOfInputs: 0, outputChannelCount: [2] })
+      this.node = new AudioWorkletNode(ctx, 'dorello-transport', { numberOfInputs: 0, outputChannelCount: [2] })
       this.node.connect(this.output)
       this.node.port.onmessage = (e) => {
         const m = e.data
@@ -48,8 +55,8 @@ class Player {
       this.node.port.postMessage({ type: 'seek', pos: this.last.pos * RATE })
     })().catch((e) => { this.starting = null; throw e })
     await this.starting
-    if (this.ctx!.state !== 'running') await this.ctx!.resume()
-    return this.ctx!
+    await resumed
+    return ctx
   }
   private post(p: { tracks: Map<string, PcmStereo>; length: number }) {
     this.node?.port.postMessage({ type: 'load', length: p.length, tracks: [...p.tracks].map(([id, t]) => ({ id, l: t.l, r: t.r, gain: t.gain, level: this.levels[id] ?? 0 })) })

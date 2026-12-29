@@ -12,6 +12,8 @@ export interface Project {
   createdAt: number
   updatedAt: number
   source: SourceMode
+  /** A full song read as a whole, without splitting it into instruments. */
+  quick?: boolean
   meta: AudioMeta
   analysis: Analysis | null
   /** User's own key; null follows the analysis. */
@@ -27,7 +29,7 @@ export interface Settings {
   /** Use each section's own key when the song modulates. */
   followModulation: boolean
   sensitivity: Sensitivity
-  backend: 'auto' | 'webgpu' | 'wasm'
+  backend: 'webgpu' | 'wasm'
   noteLabel: 'name' | 'solfege' | 'both'
   colorBy: 'stem' | 'degree'
   presets: Record<Exclude<StemId, 'drums'>, Preset>

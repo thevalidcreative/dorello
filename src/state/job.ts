@@ -1,3 +1,4 @@
+import { canShare } from '../audio/shared'
 import { create } from 'zustand'
 import type { StemId } from '../engine/types'
 import { STEMS } from '../engine/types'
@@ -5,7 +6,7 @@ import type { StageId } from '../engine/pipeline'
 import { MODELS, type ModelId } from '../engine/models/registry'
 import type { PcmStereo } from '../engine/separation/demucs'
 import type { AnalyseRequest, Backend, SeparateRequest, WorkerEvent } from '../workers/protocol'
-import { capabilities, recordSpeed } from './capabilities'
+import { isMobile, recordSpeed } from './capabilities'
 import * as db from './db'
 import { useSettings } from './settings'
 import { session, useStudio } from './studio'
@@ -67,30 +68,31 @@ function runWorker<T extends WorkerEvent['type']>(make: () => Worker, request: u
 }
 
 /** Analyse the open project. Separation is skipped when stems already exist. */
-export async function startJob(opts: { reseparate?: boolean } = {}) {
+export async function startJob(opts: { reseparate?: boolean; /** read the song as a whole */ quick?: boolean } = {}) {
   const st = useStudio.getState()
   const p = st.project
   if (!p || useJob.getState().running) return
   const mix = session.audio.get('mix')
   if (!mix) return
-  const shared = globalThis.crossOriginIsolated === true
-  const wantSep = p.source === 'mix'
+  const shared = canShare
+  const full = p.source === 'mix'
+  const whole = full && (opts.quick ?? (!!p.quick && !opts.reseparate))
+  const wantSep = full && !whole
   const haveSep = STEMS.some((s) => session.audio.has(s))
   const doSep = wantSep && (!haveSep || !!opts.reseparate)
-  const pitched: StageId[] = wantSep ? ['drums', 'bass', 'vocals', 'guitar', 'piano', 'other'] : [p.source as StageId]
+  const pitched: StageId[] = whole ? ['drums', 'piano'] : wantSep ? ['drums', 'bass', 'vocals', 'guitar', 'piano', 'other'] : [p.source as StageId]
   const ids: StageId[] = [...(doSep ? ['separate' as const] : []), 'rhythm', ...pitched, 'harmony', 'structure']
-  useJob.setState({ ...idle, running: true, projectId: p.id, startedAt: performance.now(), stages: ids.map((id) => ({ id, label: LABEL[id], fraction: 0 })) })
+  useJob.setState({ ...idle, running: true, projectId: p.id, startedAt: performance.now(), stages: ids.map((id) => ({ id, label: whole && id === 'piano' ? 'All notes' : LABEL[id], fraction: 0 })) })
   const alive = () => useStudio.getState().project?.id === p.id
   let lock: { release(): Promise<void> } | null = null
   try {
     lock = await (navigator as { wakeLock?: { request(t: 'screen'): Promise<{ release(): Promise<void> }> } }).wakeLock?.request('screen').catch(() => null) ?? null
     let backendLabel: string | undefined, modelName: string | undefined
     if (doSep) {
-      const cap = await capabilities()
       const pref = useSettings.getState().backend
-      const prefer: Backend = pref === 'wasm' ? 'wasm' : pref === 'webgpu' || cap.webgpu.ok ? 'webgpu' : 'wasm'
+      const prefer: Backend = pref === 'webgpu' && !isMobile() ? 'webgpu' : 'wasm'
       const l = Float32Array.from(mix.l, (v) => (v * mix.gain) / 32767), r = Float32Array.from(mix.r, (v) => (v * mix.gain) / 32767)
-      const res = await runWorker(() => new Worker(new URL('../workers/separation.worker.ts', import.meta.url), { type: 'module', name: 'separation' }), { l, r, prefer, shared } satisfies SeparateRequest, [l.buffer, r.buffer], 'stems')
+      const res = await runWorker(() => new Worker(new URL('../workers/separation.worker.ts', import.meta.url), { type: 'module', name: 'separation' }), { l, r, prefer, shared, lowMemory: isMobile() } satisfies SeparateRequest, [l.buffer, r.buffer], 'stems')
       const j = useJob.getState()
       recordSpeed(res.backend, (performance.now() - (j.inferAt || j.startedAt)) / 1000 / p.meta.duration)
       if (!alive()) throw new Cancelled()
@@ -102,16 +104,22 @@ export async function startJob(opts: { reseparate?: boolean } = {}) {
     }
     const stems: AnalyseRequest['stems'] = {}
     if (wantSep) for (const s of STEMS) { const a = session.audio.get(s); if (a) stems[s] = a }
+    else if (whole) { stems.drums = mix; stems.piano = mix }
     else stems[p.source as StemId] = mix
     const t0 = performance.now()
     const { analysis } = await runWorker(() => new Worker(new URL('../workers/analysis.worker.ts', import.meta.url), { type: 'module', name: 'analysis' }),
-      { sampleRate: 44100, mix, stems, separated: wantSep, sensitivity: useSettings.getState().sensitivity } satisfies AnalyseRequest, [], 'analysis')
+      { sampleRate: 44100, mix, stems, separated: wantSep, whole, sensitivity: useSettings.getState().sensitivity } satisfies AnalyseRequest, [], 'analysis')
     recordSpeed('analysis', (performance.now() - t0) / 1000 / p.meta.duration)
     if (!alive()) throw new Cancelled()
     const prev = useStudio.getState().project!.analysis
     analysis.separationModel = modelName ?? prev?.separationModel
     analysis.backend = backendLabel ?? prev?.backend
     analysis.warnings.unshift(...useJob.getState().notes)
+    if (full) {
+      const { piano, ...names } = useStudio.getState().project!.stemNames
+      useStudio.getState().patch({ quick: whole, stemNames: whole ? { ...names, piano: 'All notes' } : piano && piano !== 'All notes' ? { ...names, piano } : names })
+      if (whole) useStudio.getState().setFocus('piano')
+    }
     useStudio.getState().setAnalysis(analysis)
     useJob.setState({ ...idle })
   } catch (e) {

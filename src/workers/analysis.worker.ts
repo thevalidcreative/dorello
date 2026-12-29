@@ -8,12 +8,12 @@ import type { AnalyseRequest, WorkerEvent } from './protocol'
 const post = (e: WorkerEvent) => self.postMessage(e)
 
 self.onmessage = async (ev: MessageEvent<AnalyseRequest>) => {
-  const { sampleRate, mix, stems, separated, sensitivity } = ev.data
+  const { sampleRate, mix, stems, separated, whole, sensitivity } = ev.data
   const models = new Map<ModelId, Promise<Infer>>()
   let last = ''
   try {
     const analysis = await analyse(
-      { sampleRate, mix: pcmToMono(mix), stem: (id) => (stems[id] ? pcmToMono(stems[id]) : null), separated, sensitivity },
+      { sampleRate, mix: pcmToMono(mix), stem: (id) => (stems[id] ? pcmToMono(stems[id]) : null), separated, whole, sensitivity },
       {
         model: (id) => {
           let m = models.get(id)

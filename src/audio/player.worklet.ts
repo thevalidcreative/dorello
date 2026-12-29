@@ -143,5 +143,5 @@ class Transport extends AudioWorkletProcessor {
     return true
   }
 }
-registerProcessor('dorelo-transport', Transport)
+registerProcessor('dorello-transport', Transport)
 void sampleRate
