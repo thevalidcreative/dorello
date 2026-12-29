@@ -1,8 +1,8 @@
 import type { ModelSpec } from '../engine/models/registry'
 
 /** Versioned model storage in the Cache API. The key contains the SHA-256, so a new build never reuses an old file. */
-const CACHE = 'solfa-models-v1'
-const key = (m: ModelSpec) => `https://models.solfa.invalid/${m.id}/${m.sha256}`
+const CACHE = 'dorelo-models-v1'
+const key = (m: ModelSpec) => `https://models.dorelo.invalid/${m.id}/${m.sha256}`
 
 const open = () => (typeof caches === 'undefined' ? Promise.resolve(null) : caches.open(CACHE).catch(() => null))
 

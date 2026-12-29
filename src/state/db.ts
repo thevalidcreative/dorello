@@ -7,7 +7,7 @@ interface Schema extends DBSchema {
   projects: { key: string; value: Project }
   audio: { key: string; value: { l: ArrayBuffer; r: ArrayBuffer; gain: number } }
 }
-const db = () => openDB<Schema>('solfa-studio', 1, { upgrade(d) { d.createObjectStore('projects', { keyPath: 'id' }); d.createObjectStore('audio') } })
+const db = () => openDB<Schema>('dorelo', 1, { upgrade(d) { d.createObjectStore('projects', { keyPath: 'id' }); d.createObjectStore('audio') } })
 let conn: ReturnType<typeof db> | null = null
 const get = () => (conn ??= db().catch((e) => { conn = null; throw e }))
 

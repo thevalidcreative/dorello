@@ -30,7 +30,7 @@ export default function Home() {
   const take = async (f: File | undefined) => {
     if (!f || busy) return
     setError('')
-    const isProject = /\.solfa$/i.test(f.name)
+    const isProject = /\.(dorelo|solfa)$/i.test(f.name)
     if (!isProject && !looksLikeAudio(f)) { setError(`${f.name} is not an audio file. Use MP3, WAV, FLAC, AAC, M4A or OGG.`); return }
     setBusy(isProject ? 'Opening project' : `Reading ${f.name}`)
     try {
@@ -68,7 +68,7 @@ export default function Home() {
           <section className="grid items-center gap-x-14 gap-y-8 pt-10 pb-12 lg:grid-cols-[1fr_1.05fr] lg:pt-16">
             <div>
               <h1 className="max-w-[17ch] text-[34px] leading-[1.12] font-bold tracking-[-0.01em] sm:text-[42px]">See the notes in any song, in Do Re Mi</h1>
-              <p className="mt-4 max-w-[46ch] text-[15px] text-dim">Upload a recording. Solfa Studio splits it into instruments, writes down the notes, finds the key and chords, and lets you slow it down and play along. Your music never leaves this computer.</p>
+              <p className="mt-4 max-w-[46ch] text-[15px] text-dim">Upload a recording. Dorelo splits it into instruments, writes down the notes, finds the key and chords, and lets you slow it down and play along. Your music never leaves this computer.</p>
             </div>
             <div>
               <button type="button" disabled={!!busy} onClick={() => input.current?.click()}
@@ -77,7 +77,7 @@ export default function Home() {
                 <span className="text-[17px] font-semibold" role="status">{busy || (over ? 'Drop to open' : 'Drop a song here, or browse')}</span>
                 <span className="text-dim">MP3, WAV, FLAC, AAC, M4A or OGG</span>
               </button>
-              <input ref={input} type="file" className="hidden" aria-label="Choose a song" accept="audio/*,.mp3,.wav,.flac,.aac,.m4a,.ogg,.opus,.solfa" onChange={(e) => { void take(e.target.files?.[0]); e.target.value = '' }} />
+              <input ref={input} type="file" className="hidden" aria-label="Choose a song" accept="audio/*,.mp3,.wav,.flac,.aac,.m4a,.ogg,.opus,.dorelo,.solfa" onChange={(e) => { void take(e.target.files?.[0]); e.target.value = '' }} />
               <p className="mt-3 text-dim">No song at hand? <button type="button" disabled={!!busy} onClick={() => void demo()} className="text-text underline decoration-faint underline-offset-4 hover:decoration-text">Use the 35-second demo</button></p>
               {error && <div className="mt-3"><Notice tone="bad">{error}</Notice></div>}
             </div>

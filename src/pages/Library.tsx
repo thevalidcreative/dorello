@@ -37,7 +37,7 @@ export default function Library() {
       <div className="mt-8 mb-5 flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-[26px] font-bold">Library</h1>
         <Button disabled={busy} onClick={() => file.current?.click()}><FolderOpen size={15} />{busy ? 'Opening' : 'Open project file'}</Button>
-        <input ref={file} type="file" accept=".solfa" className="hidden" aria-label="Choose a project file" onChange={(e) => { void open(e.target.files?.[0]); e.target.value = '' }} />
+        <input ref={file} type="file" accept=".dorelo,.solfa" className="hidden" aria-label="Choose a project file" onChange={(e) => { void open(e.target.files?.[0]); e.target.value = '' }} />
       </div>
       {error && <div className="mb-4"><Notice tone="bad">{error}</Notice></div>}
       {list && !list.length && !error && <div className="border-t border-line py-10"><p className="mb-3 text-dim">Songs you import are kept here, on this device.</p><Link to="/" className="inline-flex h-8 items-center rounded-[5px] bg-text px-3 font-medium text-bg hover:bg-white">Import a song</Link></div>}

@@ -85,7 +85,7 @@ function Workspace() {
     head.current.style.display = vis ? '' : 'none'
     head.current.style.transform = `translateX(${x}px)`
   })
-  useEffect(() => { document.title = `${p.name} – Solfa Studio`; return () => { document.title = 'Solfa Studio' } }, [p.name])
+  useEffect(() => { document.title = `${p.name} – Dorelo`; return () => { document.title = 'Dorelo' } }, [p.name])
   useEffect(() => {
     const f = (e: BeforeUnloadEvent) => { if (useJob.getState().running || useStudio.getState().save === 'saving') e.preventDefault() }
     addEventListener('beforeunload', f)

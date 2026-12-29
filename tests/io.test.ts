@@ -75,10 +75,15 @@ describe('project files', () => {
     expect(r.project).toMatchObject({ name: 'Song', keyOverride: { tonic: 3, mode: 'minor' } }); expect(r.project.id).not.toBe('a')
     expect([...r.audio.get('mix')!.r]).toEqual([4, 5, 6]); expect(r.audio.get('bass')).toMatchObject({ gain: 2 }); expect([...r.audio.get('bass')!.l]).toEqual([-7])
   })
+  it('opens files saved under the old name', async () => {
+    const f = writeProject(project, new Map([['mix', { l: Int16Array.of(1), r: Int16Array.of(2), gain: 1 }]]))
+    const old = new Blob(['SOLFA1\n', f.slice(7)])
+    expect((await readProject(old, false)).project.name).toBe('Song')
+  })
   it('rejects damaged and foreign files', async () => {
     const f = writeProject(project, new Map([['mix', { l: new Int16Array(500), r: new Int16Array(500), gain: 1 }]]))
     await expect(readProject(f.slice(0, f.size - 100), false)).rejects.toThrow(/damaged/)
-    await expect(readProject(new Blob(['hello world, not a project']), false)).rejects.toThrow(/not a Solfa/)
+    await expect(readProject(new Blob(['hello world, not a project']), false)).rejects.toThrow(/not a Dorelo/)
     await expect(readProject(writeProject({ ...project, source: 'evil' } as unknown as Project, new Map()), false)).rejects.toThrow()
   })
   it('makes safe file names', () => { expect(safeName('a/b:c*?')).toBe('a b c'); expect(safeName('///')).toBe('song') })

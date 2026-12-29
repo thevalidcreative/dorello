@@ -70,7 +70,7 @@ export function ExportTab() {
       </Panel>
       <Panel title="Project file">
         <Check label={total ? `Include audio (${bytes(total)})` : 'No audio is stored with this project'} checked={withAudio && !!total} onChange={setWithAudio} />
-        <Button className="mt-2 w-full" disabled={!!busy} onClick={() => run('p', () => saveBlob(writeProject(p, withAudio ? session.audio : new Map()), `${base}.solfa`))}>{busy === 'p' ? 'Saving' : 'Save project file'}</Button>
+        <Button className="mt-2 w-full" disabled={!!busy} onClick={() => run('p', () => saveBlob(writeProject(p, withAudio ? session.audio : new Map()), `${base}.dorelo`))}>{busy === 'p' ? 'Saving' : 'Save project file'}</Button>
         <p className="mt-2 text-dim">Open it later from the library, on this or another computer.</p>
       </Panel>
       {error && <div className="p-4"><Notice tone="bad">{error}</Notice></div>}

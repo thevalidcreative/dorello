@@ -35,7 +35,7 @@ class Player {
       this.ctx = ctx
       this.output = ctx.createGain()
       this.output.connect(ctx.destination)
-      this.node = new AudioWorkletNode(ctx, 'solfa-transport', { numberOfInputs: 0, outputChannelCount: [2] })
+      this.node = new AudioWorkletNode(ctx, 'dorelo-transport', { numberOfInputs: 0, outputChannelCount: [2] })
       this.node.connect(this.output)
       this.node.port.onmessage = (e) => {
         const m = e.data

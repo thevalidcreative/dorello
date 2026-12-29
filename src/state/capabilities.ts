@@ -29,7 +29,7 @@ export function memoryEstimate(seconds: number, separated: boolean, gpu: boolean
 }
 
 /** Seconds of processing per second of audio, measured on this device in earlier runs. */
-const SPEED = 'solfa-speed'
+const SPEED = 'dorelo-speed'
 type Kind = 'webgpu' | 'wasm' | 'analysis'
 export const speeds = (): Partial<Record<Kind, number>> => { try { return JSON.parse(localStorage.getItem(SPEED) ?? '{}') } catch { return {} } }
 export function recordSpeed(k: Kind, v: number) { try { localStorage.setItem(SPEED, JSON.stringify({ ...speeds(), [k]: v })) } catch { /* private mode */ } }

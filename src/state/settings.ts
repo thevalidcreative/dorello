@@ -8,5 +8,5 @@ export const DEFAULT_SETTINGS: Settings = {
   presets: { bass: 'bass', vocals: 'synth', guitar: 'guitar', piano: 'piano', other: 'strings' }, midiBends: false,
 }
 export const useSettings = create<Settings & { set: (p: Partial<Settings>) => void }>()(
-  persist((set) => ({ ...DEFAULT_SETTINGS, set: (p) => set(p) }), { name: 'solfa-settings', version: 1, merge: (saved, cur) => ({ ...cur, ...(saved as object) }) }),
+  persist((set) => ({ ...DEFAULT_SETTINGS, set: (p) => set(p) }), { name: 'dorelo-settings', version: 1, merge: (saved, cur) => ({ ...cur, ...(saved as object) }) }),
 )

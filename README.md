@@ -1,4 +1,4 @@
-# Solfa Studio
+# Dorelo
 
 Upload a song, split it into instruments, see every note in Do Re Mi, and play along.
 
@@ -28,7 +28,7 @@ npm run lint
 - **Plays** the recording, the detected notes or both, at 0.5× to 1.5× without changing pitch, with loops and a metronome.
 - **Edits**: move, resize, add, delete and confirm notes, change the key, halve or double the tempo reading. Undo works
   throughout.
-- **Exports** MIDI (one track per part, General MIDI drums), WAV stems, CSV, JSON and a `.solfa` project file that
+- **Exports** MIDI (one track per part, General MIDI drums), WAV stems, CSV, JSON and a `.dorelo` project file that
   opens again on another computer.
 
 Keyboard: Space plays, ←/→ move by a beat, ↑/↓ move selected notes by a semitone (Shift for an octave), Delete removes,
