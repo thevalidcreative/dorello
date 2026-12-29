@@ -1,0 +1,35 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/archivo/wdth.css';
+
+@theme {
+  --font-sans: 'Archivo Variable', system-ui, sans-serif;
+  --color-bg: #151719;
+  --color-panel: #1b1e20;
+  --color-raised: #25282b;
+  --color-line: #2f3337;
+  --color-text: #eceae4;
+  --color-dim: #a5a8ac;
+  --color-faint: #85898e;
+  --color-warn: #e8b04a;
+  --color-bad: #f0736a;
+  --color-good: #7cc08c;
+}
+@layer base {
+  html, body, #root { height: 100%; }
+  body { background: var(--color-bg); color: var(--color-text); font-size: 13px; line-height: 1.45; -webkit-font-smoothing: antialiased; }
+  button, select { cursor: pointer; }
+  button:disabled { cursor: not-allowed; }
+  :focus-visible { outline: 2px solid var(--color-text); outline-offset: 2px; }
+  ::selection { background: #eceae433; }
+  * { scrollbar-width: thin; scrollbar-color: #43484d transparent; }
+  select option { background: var(--color-raised); }
+}
+/* Condensed cut for dense labels. */
+@utility tight { font-stretch: 84%; }
+@utility num { font-variant-numeric: tabular-nums; }
+input[type='range'] { appearance: none; background: transparent; height: 16px; cursor: pointer; }
+input[type='range']::-webkit-slider-runnable-track { height: 3px; border-radius: 2px; background: #43484d; }
+input[type='range']::-webkit-slider-thumb { appearance: none; width: 11px; height: 11px; margin-top: -4px; border-radius: 50%; background: var(--color-text); }
+input[type='range']::-moz-range-track { height: 3px; border-radius: 2px; background: #43484d; }
+input[type='range']::-moz-range-thumb { width: 11px; height: 11px; border: 0; border-radius: 50%; background: var(--color-text); }
+@media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; } }
