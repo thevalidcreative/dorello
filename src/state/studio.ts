@@ -56,6 +56,8 @@ export interface StudioState {
   removeNotes(ids: ReadonlySet<string>): void
   undoEdit(): void
   redoEdit(): void
+  /** Store any change that is still waiting. */
+  flush(): Promise<void>
 }
 
 let saveTimer = 0
@@ -89,6 +91,7 @@ export const useStudio = create<StudioState>()((set, get) => {
     touch()
   }
   return {
+    flush: write,
     project: null, stemsReady: false, audioReady: false, channels: channels(), original: true, metronome: false, view: { t0: 0, pps: 60 }, focus: 'bass',
     selection: new Set(), tab: 'theory', snap: false, undo: [], redo: [], save: 'saved',
 

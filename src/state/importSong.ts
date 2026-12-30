@@ -28,12 +28,16 @@ export function qualityNotes(m: AudioMeta): string[] {
   return out
 }
 
-export async function createProject(d: Decoded, peaks: number[], source: SourceMode, quick = false): Promise<string> {
+export function newProject(d: Decoded, peaks: number[], source: SourceMode, quick = false): { project: Project; audio: Map<string, PcmStereo> } {
   const now = Date.now()
-  const project: Project = {
-    schema: 1, id: uid(), name: d.meta.title?.trim() || d.meta.fileName.replace(/\.[^.]+$/, ''), createdAt: now, updatedAt: now, source, quick, meta: d.meta, analysis: null, keyOverride: null, stemNames: quick ? { piano: 'All notes' } : {}, audioBytes: 0, overview: peaks,
+  return {
+    project: { schema: 1, id: uid(), name: d.meta.title?.trim() || d.meta.fileName.replace(/\.[^.]+$/, ''), createdAt: now, updatedAt: now, source, quick, meta: d.meta, analysis: null, keyOverride: null, stemNames: quick ? { piano: 'All notes' } : {}, audioBytes: 0, overview: peaks },
+    audio: new Map([['mix', toPcm(d.l, d.r, canShare)]]),
   }
-  await openProject(project, new Map([['mix', toPcm(d.l, d.r, canShare)]]))
+}
+export async function createProject(d: Decoded, peaks: number[], source: SourceMode, quick = false): Promise<string> {
+  const { project, audio } = newProject(d, peaks, source, quick)
+  await openProject(project, audio)
   return project.id
 }
 /** Put a project on screen and store it. The song stays usable for this session when storage fails. */

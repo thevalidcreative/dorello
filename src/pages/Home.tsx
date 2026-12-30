@@ -1,4 +1,6 @@
 import { canShare } from '../audio/shared'
+import { computer, desktop, RELEASES, type Computer } from '../platform/desktop'
+import { enqueue } from '../state/queue'
 import clsx from 'clsx'
 import { Pause, Play, Upload } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -40,8 +42,13 @@ export default function Home() {
       setSong({ d, peaks: overviewPeaks(d.l, d.r) })
     } catch (e) { setError(e instanceof Error ? e.message : String(e)) } finally { setBusy('') }
   }
-  const latest = useRef(take)
-  useEffect(() => { latest.current = take })
+  /** Several songs at once go to the queue, which only the desktop app has. */
+  const choose = (f: File[]) => {
+    if (!desktop || f.length < 2) { void take(f[0]); return }
+    enqueue(f); nav('/queue')
+  }
+  const latest = useRef(choose)
+  useEffect(() => { latest.current = choose })
   // The whole window accepts drops, so a near miss does not navigate away.
   useEffect(() => {
     let depth = 0
@@ -49,7 +56,7 @@ export default function Home() {
     const enter = (e: DragEvent) => { if (files(e)) { depth++; setOver(true) } }
     const leave = (e: DragEvent) => { if (files(e) && --depth <= 0) { depth = 0; setOver(false) } }
     const stop = (e: DragEvent) => { if (files(e)) e.preventDefault() }
-    const drop = (e: DragEvent) => { if (!files(e)) return; e.preventDefault(); depth = 0; setOver(false); void latest.current(e.dataTransfer!.files[0]) }
+    const drop = (e: DragEvent) => { if (!files(e)) return; e.preventDefault(); depth = 0; setOver(false); latest.current([...e.dataTransfer!.files]) }
     addEventListener('dragenter', enter); addEventListener('dragleave', leave); addEventListener('dragover', stop); addEventListener('drop', drop)
     return () => { removeEventListener('dragenter', enter); removeEventListener('dragleave', leave); removeEventListener('dragover', stop); removeEventListener('drop', drop) }
   }, [])
@@ -69,16 +76,16 @@ export default function Home() {
           <section className="grid items-center gap-x-14 gap-y-8 pt-10 pb-12 lg:grid-cols-[1fr_1.05fr] lg:pt-16">
             <div>
               <h1 className="max-w-[17ch] text-[34px] leading-[1.12] font-bold tracking-[-0.01em] sm:text-[42px]">See the notes in any song, in Do Re Mi</h1>
-              <p className="mt-4 max-w-[46ch] text-[15px] text-dim">Upload a recording. Dorello splits it into instruments, writes down the notes, finds the key and chords, and lets you slow it down and play along. Your music never leaves this device.</p>
+              <p className="mt-4 max-w-[46ch] text-[15px] text-dim">Upload a recording. Dorello splits it into instruments, writes down the notes, finds the key and chords, and lets you slow it down and play along. Your music never leaves this {desktop ? 'computer' : 'device'}.</p>
             </div>
             <div>
               <button type="button" disabled={!!busy} onClick={() => input.current?.click()}
                 className={clsx('flex h-56 w-full flex-col items-center justify-center gap-3 rounded-[8px] border border-dashed px-6 transition-colors', over ? 'border-text bg-raised' : 'border-[#555b61] bg-panel hover:border-dim hover:bg-raised')}>
                 <Upload size={24} aria-hidden />
-                <span className="text-[17px] font-semibold" role="status">{busy || (over ? 'Drop to open' : 'Drop a song here, or browse')}</span>
+                <span className="text-[17px] font-semibold" role="status">{busy || (over ? 'Drop to open' : desktop ? 'Drop songs here, or browse' : 'Drop a song here, or browse')}</span>
                 <span className="text-dim">MP3, WAV, FLAC, AAC, M4A or OGG</span>
               </button>
-              <input ref={input} type="file" className="hidden" aria-label="Choose a song" accept="audio/*,.mp3,.wav,.flac,.aac,.m4a,.ogg,.opus,.dorello,.dorelo,.solfa" onChange={(e) => { void take(e.target.files?.[0]); e.target.value = '' }} />
+              <input ref={input} type="file" multiple={desktop} className="hidden" aria-label="Choose a song" accept="audio/*,.mp3,.wav,.flac,.aac,.m4a,.ogg,.opus,.dorello,.dorelo,.solfa" onChange={(e) => { choose([...(e.target.files ?? [])]); e.target.value = '' }} />
               <p className="mt-3 text-dim">No song at hand? <button type="button" disabled={!!busy} onClick={() => void demo()} className="text-text underline decoration-faint underline-offset-4 hover:decoration-text">Use the 35-second demo</button></p>
               {error && <div className="mt-3"><Notice tone="bad">{error}</Notice></div>}
             </div>
@@ -88,7 +95,8 @@ export default function Home() {
             <div><h2 className="mb-2 text-[18px] font-bold">What to expect</h2>
               <p className="max-w-[60ch] text-dim">Bass lines, lead melodies, tempo, key and chords usually come out well. Dense keyboard and guitar parts are harder: some notes will be missing or an octave off. Every note carries a confidence value, doubtful ones are listed for you to check, and all of them can be edited.</p></div>
             <div><h2 className="mb-2 text-[18px] font-bold">What it needs</h2>
-              <p className="max-w-[60ch] text-dim">Splitting a song into instruments needs a computer with about 3 GB of free memory, and downloads a {bytes(MODELS.demucs.bytes)} model the first time. On a phone, Whole song finds the key, chords, beat, drums and notes without splitting.</p></div>
+              <p className="max-w-[60ch] text-dim">{desktop ? <>About 3 GB of free memory while a song is split, however long it is. The first split downloads a {bytes(MODELS.demucsGpu.bytes)} model and checks whether your graphics card is faster than the processor. After that, no connection is needed.</> : <>Splitting a song into instruments needs a computer with about 3 GB of free memory, and downloads a {bytes(MODELS.demucs.bytes)} model the first time. On a phone, Whole song finds the key, chords, beat, drums and notes without splitting.</>}</p>
+              {!desktop && <p className="mt-3 max-w-[60ch] text-dim">Splitting many or long songs? The <a href={RELEASES} target="_blank" rel="noreferrer" className="text-text underline decoration-faint underline-offset-4 hover:decoration-text">desktop app</a> for Mac, Windows and Linux does it faster, takes a whole folder at once and keeps your songs as files.</p>}</div>
           </section>
         </>
       )}
@@ -106,13 +114,16 @@ function Prepare({ song, onBack }: { song: { d: Decoded; peaks: number[] }; onBa
   const [cached, setCached] = useState<boolean | null>(null)
   const [going, setGoing] = useState(false)
   const backend = useSettings((s) => s.backend)
+  const device = useSettings((s) => s.device)
   const playing = usePlaying()
   const running = useJob((s) => s.running)
-  const gpu = backend === 'webgpu' && !isMobile() && !!cap?.webgpu.ok
-  const model = MODELS[gpu ? 'demucsGpu' : 'demucs']
+  const [pc, setPc] = useState<Computer | null>(null)
+  useEffect(() => { if (desktop) void computer().then(setPc) }, [])
+  const gpu = !desktop && backend === 'webgpu' && !isMobile() && !!cap?.webgpu.ok
+  const model = MODELS[gpu || desktop ? 'demucsGpu' : 'demucs']
   const pcm = useMemo(() => new Map([['mix', toPcm(d.l, d.r, canShare)]]), [d])
   useEffect(() => { void capabilities().then(setCap) }, [])
-  useEffect(() => { if (cap) void isCached(model).then(setCached) }, [cap, model])
+  useEffect(() => { if (desktop) { if (pc) setCached(pc.model) } else if (cap) void isCached(model).then(setCached) }, [cap, model, pc])
   useEffect(() => {
     // Previewing takes over the transport, so the open project is closed first. A running analysis is left alone.
     if (useJob.getState().running) return
@@ -121,7 +132,7 @@ function Prepare({ song, onBack }: { song: { d: Decoded; peaks: number[] }; onBa
     return () => player.pause()
   }, [pcm, m.duration])
   const sp = speeds()
-  const rate = kind === 'mix' ? (gpu ? sp.webgpu : sp.wasm) : 0
+  const rate = kind === 'mix' ? (desktop ? sp.native : gpu ? sp.webgpu : sp.wasm) : 0
   const est = sp.analysis !== undefined && rate !== undefined ? (rate + sp.analysis) * m.duration : null
   const mem = memoryEstimate(m.duration, kind === 'mix', gpu)
   const tight = cap?.memoryGB != null && cap.memoryGB < 8 && mem > cap.memoryGB * 550
@@ -151,17 +162,26 @@ function Prepare({ song, onBack }: { song: { d: Decoded; peaks: number[] }; onBa
       <p className="mt-2 text-dim">{kind === 'mix' ? `Drums, bass, vocals, guitar, keyboard and everything else each get their own notes.${isMobile() ? ' This is heavy for a phone or tablet, and the browser may stop it. Whole song is safer here.' : ''}` : kind === 'whole' ? 'Finds the key, chords, beat, drums and all the notes together. Quick, with nothing large to download.' : 'Separation is skipped, which is faster and more accurate for solo recordings.'}</p>
       <dl className="num mt-6 grid gap-1 border-y border-line py-4 [&>div]:flex [&>div]:justify-between [&_dt]:text-dim">
         {kind === 'mix' && <div><dt>Model download</dt><dd>{cached === null ? '…' : cached ? 'Already on this device' : `${bytes(model.bytes)}, once`}</dd></div>}
-        <div><dt>Runs on</dt><dd>{!cap ? '…' : kind === 'mix' && gpu ? `Graphics card (${cap.webgpu.name || 'WebGPU'})` : `Processor, ${cap.isolated ? Math.min(cap.threads, 8) : 1} ${cap.isolated && cap.threads > 1 ? 'threads' : 'thread'}`}</dd></div>
+        <div><dt>Runs on</dt><dd>{!cap ? '…' : desktop && kind === 'mix' ? nativeDevice(device, pc) : kind === 'mix' && gpu ? `Graphics card (${cap.webgpu.name || 'WebGPU'})` : `Processor, ${cap.isolated ? Math.min(cap.threads, 8) : 1} ${cap.isolated && cap.threads > 1 ? 'threads' : 'thread'}`}</dd></div>
         <div><dt>Memory while running</dt><dd>about {(mem / 1000).toFixed(1)} GB</dd></div>
         <div><dt>Time</dt><dd>{est !== null ? `about ${est < 90 ? `${Math.max(5, Math.round(est / 5) * 5)} s` : `${Math.round(est / 60)} min`}, judging by earlier songs` : 'shown once it starts'}</dd></div>
       </dl>
       {tight && <div className="mt-4"><Notice>This device reports {cap!.memoryGB} GB of memory. The song may be too long for it; closing other tabs helps.</Notice></div>}
-      {m.duration > 600 && kind === 'mix' && <div className="mt-4"><Notice>At {time(m.duration)}, this is a long recording. Expect a long wait and high memory use.</Notice></div>}
-      {cap && !cap.isolated && <div className="mt-4"><Notice>This page is not cross-origin isolated, so only one processor thread can be used and separation will be slow.</Notice></div>}
+      {m.duration > 600 && !desktop && kind === 'mix' && <div className="mt-4"><Notice>At {time(m.duration)}, this is a long recording. Expect a long wait and high memory use.</Notice></div>}
+      {cap && !cap.isolated && !desktop && <div className="mt-4"><Notice>This page is not cross-origin isolated, so only one processor thread can be used and separation will be slow.</Notice></div>}
       {running && <div className="mt-4"><Notice>Another song is being analysed. Starting this one stops it.</Notice></div>}
       <div className="mt-6 flex gap-2"><Button variant="primary" className="h-10 px-5 text-[14px]" disabled={going} onClick={() => void go()}>{going ? 'Preparing' : 'Analyse this song'}</Button><Button variant="quiet" className="h-10" onClick={onBack}>Choose another</Button></div>
     </section>
   )
+}
+function nativeDevice(choice: 'auto' | 'processor' | 'graphics', pc: Computer | null) {
+  const v = pc?.verdict
+  if (!pc || !v) return '…'
+  const processor = `Processor, ${pc.cores} ${pc.cores > 1 ? 'cores' : 'core'}`
+  if (choice === 'processor' || v.problem) return processor
+  if (choice === 'graphics') return 'Graphics card'
+  if (v.processor && v.graphics) return v.graphics < v.processor ? 'Graphics card' : processor
+  return 'Whichever is faster, checked the first time'
 }
 function Clock() {
   const ref = useRef<HTMLSpanElement>(null)

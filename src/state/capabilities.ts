@@ -1,4 +1,5 @@
 import { canShare } from '../audio/shared'
+import { desktop } from '../platform/desktop'
 export interface Capabilities { isolated: boolean; threads: number; memoryGB: number | null; webgpu: { ok: boolean; name: string } }
 let cached: Promise<Capabilities> | null = null
 
@@ -29,11 +30,11 @@ export const isMobile = () => /iPhone|iPad|iPod|Android/i.test(navigator.userAge
 export function memoryEstimate(seconds: number, separated: boolean, gpu: boolean): number {
   const samples = seconds * 44100
   const mix = (samples * 2 * 4 * 2 + samples * 2 * 2) / 1e6
-  return Math.round(separated ? mix + (samples * 2 * 2 * 6) / 1e6 + (gpu ? 2200 : isMobile() ? 950 : 2500) : mix + 500)
+  return Math.round(separated ? mix + (samples * 2 * 2 * 6) / 1e6 + (desktop ? 2400 : gpu ? 2200 : isMobile() ? 950 : 2500) : mix + 500)
 }
 
 /** Seconds of processing per second of audio, measured on this device in earlier runs. */
 const SPEED = 'dorello-speed'
-type Kind = 'webgpu' | 'wasm' | 'analysis'
+type Kind = 'native' | 'webgpu' | 'wasm' | 'analysis'
 export const speeds = (): Partial<Record<Kind, number>> => { try { return JSON.parse(localStorage.getItem(SPEED) ?? '{}') } catch { return {} } }
 export function recordSpeed(k: Kind, v: number) { try { localStorage.setItem(SPEED, JSON.stringify({ ...speeds(), [k]: v })) } catch { /* private mode */ } }

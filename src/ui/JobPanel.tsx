@@ -3,6 +3,8 @@ import { useEffect, useState } from 'react'
 import { MODELS } from '../engine/models/registry'
 import { cancelJob, startJob, useJob } from '../state/job'
 import { useStudio } from '../state/studio'
+import { desktop } from '../platform/desktop'
+import { useQueue } from '../state/queue'
 import { Bar, Button, Notice } from './controls'
 import { bytes, pct, time } from './theme'
 
@@ -13,12 +15,14 @@ export function JobPanel() {
   const audio = useStudio((s) => s.audioReady)
   const [, tick] = useState(0)
   useEffect(() => { if (!j.running) return; const id = setInterval(() => tick((x) => x + 1), 1000); return () => clearInterval(id) }, [j.running])
+  const queued = useQueue((s) => s.items.find((x) => x.projectId === p.id && (x.state === 'working' || x.state === 'waiting')))
+  if (queued && !j.running) return <div className="flex flex-1 items-center justify-center p-6"><div className="w-full max-w-md"><h2 className="mb-2 text-[18px] font-bold">The queue is working on this song</h2><p className="mb-3 text-dim">{queued.step}. The notes appear here when it is finished.</p><Bar value={queued.fraction} label="Progress" /></div></div>
   if (!j.running) return (
     <div className="flex flex-1 items-center justify-center overflow-y-auto p-6">
       <div className="max-w-md">
         <h2 className="mb-2 text-[18px] font-bold">{j.error ? 'The analysis stopped' : 'This song is not analysed yet'}</h2>
-        {j.error ? <div className="mb-4"><Notice tone="bad">{j.error}</Notice></div> : <p className="mb-4 text-dim">{audio ? 'You can listen now. Start the analysis to see the notes, key and chords.' : 'The audio for this project is no longer stored in this browser. Import the song again to analyse it.'}</p>}
-        {j.error && <p className="mb-4 text-dim">{stems ? 'The separated stems are safe, so trying again continues from there.' : 'If memory is the problem, close other tabs or try a shorter excerpt.'}</p>}
+        {j.error ? <div className="mb-4"><Notice tone="bad">{j.error}</Notice></div> : <p className="mb-4 text-dim">{audio ? 'You can listen now. Start the analysis to see the notes, key and chords.' : 'The audio for this project is no longer stored. Import the song again to analyse it.'}</p>}
+        {j.error && <p className="mb-4 text-dim">{stems ? 'The separated stems are safe, so trying again continues from there.' : desktop ? 'The recording itself is safe in your library.' : 'If memory is the problem, close other tabs or try a shorter excerpt.'}</p>}
         {audio && <Button variant="primary" onClick={() => void startJob()}>{j.error ? 'Try again' : 'Analyse'}</Button>}
         {audio && !stems && p.source === 'mix' && !p.quick && <div className="mt-4"><Button onClick={() => void startJob({ quick: true })}>Analyse without splitting</Button><p className="mt-1.5 text-dim">Finds the key, chords, beat, drums and notes with far less memory.</p></div>}
       </div>
@@ -31,7 +35,7 @@ export function JobPanel() {
     <div className="flex-1 overflow-y-auto p-6" aria-live="polite">
       <div className="mx-auto max-w-lg">
         <div className="mb-4 flex items-start justify-between gap-4">
-          <div><h2 className="text-[18px] font-bold">Analysing {p.name}</h2><p className="num text-dim">{time((now - j.startedAt) / 1000)} elapsed. You can listen while this runs; keep the tab open.</p></div>
+          <div><h2 className="text-[18px] font-bold">Analysing {p.name}</h2><p className="num text-dim">{time((now - j.startedAt) / 1000)} elapsed. You can listen while this runs; keep the {desktop ? 'window' : 'tab'} open.</p></div>
           <Button onClick={cancelJob}>Cancel</Button>
         </div>
         <ul className="grid gap-2.5">
@@ -46,7 +50,7 @@ export function JobPanel() {
             )
           })}
         </ul>
-        {j.download && <div className="mt-5"><div className="num mb-1 flex justify-between"><span>Downloading {MODELS[j.download.model].name}</span><span className="text-dim">{bytes(j.download.loaded)} of {bytes(j.download.total)}</span></div><Bar value={j.download.loaded / j.download.total} label="Model download" /><p className="mt-1 text-dim">This happens once. The model stays in this browser for next time.</p></div>}
+        {j.download && <div className="mt-5"><div className="num mb-1 flex justify-between"><span>Downloading {MODELS[j.download.model].name}</span><span className="text-dim">{bytes(j.download.loaded)} of {bytes(j.download.total)}</span></div><Bar value={j.download.loaded / j.download.total} label="Model download" /><p className="mt-1 text-dim">This happens once. The model stays {desktop ? 'on this computer' : 'in this browser'} for next time.</p></div>}
         {j.notes.map((n) => <div key={n} className="mt-3"><Notice>{n}</Notice></div>)}
       </div>
     </div>

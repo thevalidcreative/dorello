@@ -2,6 +2,7 @@ import type { AudioMeta } from '../engine/types'
 import type { PcmStereo } from '../engine/separation/demucs'
 import { stft } from '../engine/dsp/fft'
 import { rms, toDb } from '../engine/dsp/util'
+import { desktop } from '../platform/desktop'
 
 export const RATE = 44100
 export interface Decoded { l: Float32Array; r: Float32Array; meta: AudioMeta }
@@ -25,7 +26,7 @@ export async function decodeFile(file: File): Promise<Decoded> {
   try {
     buf = await new OfflineAudioContext(2, 1, RATE).decodeAudioData(bytes)
   } catch {
-    throw new Error(`Your browser can't decode ${file.name}. Convert it to WAV, MP3 or FLAC and try again.`)
+    throw new Error(`${desktop ? 'Dorello' : 'Your browser'} can't decode ${file.name}. Convert it to WAV, MP3 or FLAC and try again.`)
   }
   const l = buf.getChannelData(0)
   const r = buf.numberOfChannels > 1 ? buf.getChannelData(1) : l

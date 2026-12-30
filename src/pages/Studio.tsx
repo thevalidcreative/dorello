@@ -8,6 +8,7 @@ import { bisect, midiToFreq } from '../engine/dsp/util'
 import type { Sensitivity } from '../engine/pipeline'
 import { keyName } from '../engine/theory/solfege'
 import { player } from '../audio/player'
+import { desktop } from '../platform/desktop'
 import * as db from '../state/db'
 import { cancelJob, startJob, useJob } from '../state/job'
 import { useSettings } from '../state/settings'
@@ -54,7 +55,7 @@ export default function Studio() {
   return (
     <main className="flex h-full items-center justify-center p-6">
       {state === 'loading' ? <p className="text-dim" role="status">Opening project</p> : (
-        <div className="max-w-sm"><h1 className="mb-2 text-[20px] font-bold">{state === 'missing' ? 'This project is not in this browser' : 'The project could not be opened'}</h1>
+        <div className="max-w-sm"><h1 className="mb-2 text-[20px] font-bold">{state === 'missing' ? desktop ? 'This song is not in your library' : 'This project is not in this browser' : 'The project could not be opened'}</h1>
           <p className="mb-4 text-dim">{state === 'missing' ? 'Projects are stored on the device that made them. Use a project file to move one between devices.' : state.error}</p>
           <Link to="/library" className="inline-flex h-8 items-center rounded-[5px] bg-text px-3 font-medium text-bg hover:bg-white">Go to the library</Link></div>
       )}

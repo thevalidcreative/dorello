@@ -30,6 +30,8 @@ export interface Settings {
   followModulation: boolean
   sensitivity: Sensitivity
   backend: 'webgpu' | 'wasm'
+  /** What splits songs in the desktop app. */
+  device: 'auto' | 'processor' | 'graphics'
   noteLabel: 'name' | 'solfege' | 'both'
   colorBy: 'stem' | 'degree'
   presets: Record<Exclude<StemId, 'drums'>, Preset>

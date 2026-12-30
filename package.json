@@ -1,7 +1,7 @@
 {
   "name": "dorello",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.1.0",
   "type": "module",
   "engines": {
     "node": ">=22"
@@ -13,10 +13,16 @@
     "typecheck": "tsc -b",
     "lint": "eslint .",
     "test": "vitest run",
+    "test:web": "playwright test",
+    "test:desktop": "node e2e/desktop.mjs",
+    "desktop": "tauri dev",
+    "desktop:build": "tauri build",
     "validate": "tsx scripts/validate.ts"
   },
   "dependencies": {
     "@fontsource-variable/archivo": "^6.0.1",
+    "@tauri-apps/api": "^2.13.0",
+    "@tauri-apps/plugin-dialog": "^2.9.0",
     "clsx": "^2.1.1",
     "idb": "^8.0.4",
     "lucide-react": "^1.96.0",
@@ -32,7 +38,9 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@playwright/test": "^1.63.0",
     "@tailwindcss/vite": "^4.3.5",
+    "@tauri-apps/cli": "^2.13.1",
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",

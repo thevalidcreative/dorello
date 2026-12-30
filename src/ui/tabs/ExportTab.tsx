@@ -31,7 +31,7 @@ export function ExportTab() {
   }
   const midi = (ids: readonly StemId[], suffix = '') => {
     const data = writeMidi(ids.map((s) => ({ stem: s, name: nm(s), program: PROGRAM[s], ...(s === 'drums' ? { drums: a.drums } : { notes: a.notes.filter((n) => n.stem === s) }), bends: settings.midiBends })), { title: p.name, beats: a.rhythm.beats, beatsPerBar: a.rhythm.beatsPerBar, beatUnit: a.rhythm.beatUnit, bpm: a.rhythm.bpm })
-    saveBlob(new Blob([data as BlobPart], { type: 'audio/midi' }), `${base}${suffix}.mid`)
+    return saveBlob(new Blob([data as BlobPart], { type: 'audio/midi' }), `${base}${suffix}.mid`)
   }
   const rows = () => noteRows(a.notes, keyAt, settings.solfege, a.rhythm.beats, (n) => nm(n.stem))
   const fullJson = () => {

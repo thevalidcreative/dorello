@@ -1,6 +1,7 @@
 import { STEMS, type Analysis, type Note } from '../engine/types'
 import type { PcmStereo } from '../engine/separation/demucs'
 import { uid } from '../engine/dsp/util'
+import { desktop, saveFile } from '../platform/desktop'
 import type { Project } from './types'
 
 /**
@@ -66,7 +67,9 @@ function checkAnalysis(a: Analysis): boolean {
     && a.chords.every((c) => num(c.start) && num(c.end) && Number.isInteger(c.root) && num(c.bass) && typeof c.quality === 'string') && a.sections.every((s) => num(s.start) && num(s.end))
     && !!a.drumAnalysis && Array.isArray(a.drumAnalysis.patterns) && Array.isArray(a.drumAnalysis.fills)
 }
-export function saveBlob(b: Blob, name: string) {
+/** Downloads the file in a browser; the desktop app asks where to put it. */
+export async function saveBlob(b: Blob, name: string) {
+  if (desktop) { await saveFile(b, name); return }
   const u = URL.createObjectURL(b), a = document.createElement('a')
   a.href = u; a.download = name; document.body.append(a); a.click(); a.remove()
   setTimeout(() => URL.revokeObjectURL(u), 60_000)

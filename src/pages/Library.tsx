@@ -1,8 +1,9 @@
 import { canShare } from '../audio/shared'
-import { FolderOpen, Trash2 } from 'lucide-react'
+import { FolderOpen, FolderSearch, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { keyName } from '../engine/theory/solfege'
+import { desktop, reveal } from '../platform/desktop'
 import * as db from '../state/db'
 import { cancelJob, useJob } from '../state/job'
 import { openProject } from '../state/importSong'
@@ -15,11 +16,11 @@ import { bytes, time } from '../ui/theme'
 
 export default function Library() {
   const [list, setList] = useState<Project[] | null>(null)
-  const [use, setUse] = useState<{ usage: number; quota: number } | null>(null)
+  const [use, setUse] = useState<{ usage: number; quota: number; folder?: string } | null>(null)
   const [error, setError] = useState(''), [ask, setAsk] = useState<Project | null>(null), [busy, setBusy] = useState(false)
   const file = useRef<HTMLInputElement>(null), dialog = useRef<HTMLDialogElement>(null)
   const nav = useNavigate()
-  const load = () => { void db.listProjects().then(setList, (e) => { setList([]); setError(`Saved projects can't be read: ${e instanceof Error ? e.message : e}. Private windows may block storage.`) }); void db.storageUse().then(setUse) }
+  const load = () => { void db.listProjects().then(setList, (e) => { setList([]); setError(`Saved projects can't be read: ${e instanceof Error ? e.message : e}. ${desktop ? '' : 'Private windows may block storage.'}`) }); void db.storageUse().then(setUse) }
   useEffect(load, [])
   useEffect(() => { if (ask) dialog.current?.showModal() }, [ask])
   const open = async (f?: File) => {
@@ -52,14 +53,16 @@ export default function Library() {
                 <span className="num truncate text-dim max-md:col-span-2">{p.analysis ? `${keyName(p.keyOverride ?? p.analysis.key.best)}, ${p.analysis.rhythm.beats.length > 1 ? `${Math.round(p.analysis.rhythm.bpm)} BPM, ` : ''}${time(p.meta.duration)}` : `Not analysed, ${time(p.meta.duration)}`}</span>
                 <span className="num text-right text-faint max-md:hidden">{p.audioBytes ? bytes(p.audioBytes) : 'No audio'}</span>
               </Link>
+              {desktop && <IconButton label={`Show the files of ${p.name}`} onClick={() => void reveal(p.id).catch((e: Error) => setError(e.message))}><FolderSearch size={15} /></IconButton>}
               <IconButton label={`Delete ${p.name}`} onClick={() => setAsk(p)}><Trash2 size={15} /></IconButton>
             </li>
           ))}
         </ul>
       )}
-      {use && !!list?.length && <p className="num mt-4 text-faint">{bytes(use.usage)} of browser storage in use, including downloaded models.</p>}
+      {use?.folder && <p className="num mt-4 text-faint">{bytes(use.usage)} in <button type="button" className="underline decoration-line underline-offset-4 hover:text-text" onClick={() => void reveal().catch((e: Error) => setError(e.message))}>{use.folder}</button></p>}
+      {use && !use.folder && !!list?.length && <p className="num mt-4 text-faint">{bytes(use.usage)} of browser storage in use, including downloaded models.</p>}
       <dialog ref={dialog} onClose={() => setAsk(null)} aria-labelledby="del" className="m-auto w-96 max-w-[calc(100vw-2rem)] rounded-[8px] border border-line bg-panel p-5 text-text backdrop:bg-black/60">
-        <h2 id="del" className="mb-2 text-[17px] font-bold">Delete {ask?.name}?</h2><p className="mb-5 text-dim">Its audio, notes and corrections are removed from this device. This can't be undone.</p>
+        <h2 id="del" className="mb-2 text-[17px] font-bold">Delete {ask?.name}?</h2><p className="mb-5 text-dim">{desktop ? 'Its folder, with the audio, notes and corrections, goes to the bin. You can restore it from there.' : "Its audio, notes and corrections are removed from this device. This can't be undone."}</p>
         <div className="flex justify-end gap-2"><Button variant="quiet" onClick={() => dialog.current?.close()}>Keep it</Button><Button variant="danger" onClick={() => ask && void remove(ask)}>Delete</Button></div>
       </dialog>
     </Shell>
