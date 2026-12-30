@@ -49,8 +49,6 @@ jobs:
         with: { node-version: 24, cache: npm }
       - run: npm ci
       - run: npx playwright install --with-deps ${{ matrix.engine }}
-      - if: matrix.browser == 'webkit'
-        run: brew install ffmpeg
       - run: npm run build
       - run: npx playwright test --project ${{ matrix.browser }}
       - if: failure()

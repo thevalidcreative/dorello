@@ -1,5 +1,6 @@
 /** Runs inside the finished desktop app on every system (see DORELLO_SELFTEST in src-tauri/src/lib.rs). */
 import { player } from '../audio/player'
+import { decodeFile } from '../audio/decode'
 import { canShare } from '../audio/shared'
 import { keyName } from '../engine/theory/solfege'
 import { STEMS } from '../engine/types'
@@ -21,6 +22,10 @@ export async function runSelftest(names: string[]) {
   useQueue.subscribe((s) => { for (const x of s.items) { const l = `${x.name}: ${x.state} ${x.step}`; if (!steps.includes(l)) steps.push(l) } })
   try {
     for (const name of names) {
+      if (name.startsWith('format ')) {
+        try { const d = await decodeFile(new File([await selftest.file(name)], name)); check(Math.abs(d.meta.duration - 2.5) < 0.2 && d.meta.peak > 0.05, `${name}: decoded wrongly`) } catch (e) { problems.push(e instanceof Error ? e.message : String(e)) }
+        continue
+      }
       steps = []
       const whole = name.includes('whole'), t0 = performance.now()
       enqueue([new File([await selftest.file(name)], name)], whole)

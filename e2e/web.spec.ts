@@ -1,6 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { execFileSync } from 'node:child_process'
-import { existsSync, readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 
 const DEMO = 'public/demo/demo-in-g.mp3'
 const file = (page: Page) => page.locator('input[type=file]')
@@ -25,7 +24,7 @@ const download = async (page: Page, button: string) => {
   return { name: d.suggestedFilename(), data: readFileSync(await d.path()) }
 }
 /** Some test machines have no sound device, which stops the audio clock in some browsers. */
-const hasClock = (page: Page) => page.evaluate(async () => { const c = new AudioContext(); void c.resume(); await new Promise((r) => setTimeout(r, 1200)); const t = c.currentTime; void c.close(); return t > 0.3 })
+const hasClock = (page: Page) => page.evaluate(async () => { const c = new AudioContext(); c.resume().catch(() => {}); await new Promise((r) => setTimeout(r, 1200)); const t = c.currentTime; void c.close(); return t > 0.3 })
 
 test('reads a whole song, plays, edits, exports and keeps it', async ({ page }, info) => {
   const errors: string[] = []
@@ -101,20 +100,14 @@ test('splits a song into instruments', async ({ page }, info) => {
   expect(wav.subarray(0, 4).toString()).toBe('RIFF'); expect(wav.length).toBeGreaterThan(6e6)
 })
 
-test('opens every common audio format', async ({ page }, info) => {
-  test.skip(phone(info.project.name), 'the same engines as the desktop projects')
-  const have = (() => { try { execFileSync('ffmpeg', ['-version'], { stdio: 'ignore' }); return true } catch { return false } })()
-  test.skip(!have, 'needs ffmpeg to make the files')
+test('opens every common audio format', async ({ page }) => {
   const failed: string[] = []
-  for (const ext of ['wav', 'flac', 'mp3', 'm4a', 'ogg']) {
-    const out = info.outputPath(`tone.${ext}`)
-    execFileSync('ffmpeg', ['-v', 'error', '-y', '-t', '6', '-i', DEMO, '-ar', '44100', ...(ext === 'ogg' ? ['-c:a', 'libvorbis'] : []), out])
-    expect(existsSync(out)).toBe(true)
+  for (const name of readdirSync('e2e/audio')) {
     await page.goto('/')
-    await file(page).setInputFiles(out)
+    await file(page).setInputFiles(`e2e/audio/${name}`)
     const ready = page.getByRole('button', { name: 'Analyse this song' }), alert = page.getByRole('alert')
-    await expect(ready.or(alert).first(), ext).toBeVisible()
-    if (await alert.isVisible()) failed.push(`${ext}: ${await alert.innerText()}`)
+    await expect(ready.or(alert).first(), name).toBeVisible()
+    if (await alert.isVisible()) failed.push(await alert.innerText())
   }
   expect(failed).toEqual([])
 })

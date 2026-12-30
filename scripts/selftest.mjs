@@ -1,7 +1,7 @@
 // Lets the installed desktop app analyse songs by itself and checks its report.
 // Usage: node scripts/selftest.mjs <path to the app> [seconds of a long song, made with ffmpeg]
 import { spawn, execFileSync } from 'node:child_process'
-import { appendFileSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync } from 'node:fs'
+import { appendFileSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 
@@ -10,6 +10,7 @@ const dir = mkdtempSync(join(tmpdir(), 'dorello-self-')), songs = join(dir, 'son
 for (const d of [songs, join(dir, 'library')]) mkdirSync(d)
 copyFileSync('public/demo/demo-in-g.mp3', join(songs, 'demo.mp3'))
 copyFileSync('public/demo/demo-in-g.mp3', join(songs, 'demo whole.mp3'))
+for (const f of readdirSync('e2e/audio')) copyFileSync(join('e2e/audio', f), join(songs, `format ${f}`))
 if (long) execFileSync('ffmpeg', ['-v', 'error', '-stream_loop', '-1', '-i', 'public/demo/demo-in-g.mp3', '-t', String(long), '-b:a', '192k', join(songs, 'demo-long.mp3')])
 
 const limit = 25 * 60_000

@@ -2,6 +2,7 @@ import type { AudioMeta } from '../engine/types'
 import type { PcmStereo } from '../engine/separation/demucs'
 import { stft } from '../engine/dsp/fft'
 import { rms, toDb } from '../engine/dsp/util'
+import { readAiff } from './aiff'
 import { desktop } from '../platform/desktop'
 
 export const RATE = 44100
@@ -26,7 +27,9 @@ export async function decodeFile(file: File): Promise<Decoded> {
   try {
     buf = await new OfflineAudioContext(2, 1, RATE).decodeAudioData(bytes)
   } catch {
-    throw new Error(`${desktop ? 'Dorello' : 'Your browser'} can't decode ${file.name}. Convert it to WAV, MP3 or FLAC and try again.`)
+    const other = await fallback(await file.arrayBuffer()).catch(() => null)
+    if (!other) throw new Error(`${desktop ? 'Dorello' : 'Your browser'} can't decode ${file.name}. Convert it to WAV, MP3 or FLAC and try again.`)
+    buf = other
   }
   const l = buf.getChannelData(0)
   const r = buf.numberOfChannels > 1 ? buf.getChannelData(1) : l
@@ -44,6 +47,18 @@ export async function decodeFile(file: File): Promise<Decoded> {
       codec: info.codec, bitrate: info.bitrate, lossless: info.lossless, peak, rms: toDb(rms(l)), clippedSamples: clipped, bandwidthHz: bandwidth(l),
     },
   }
+}
+
+/** For files the browser itself cannot open. `decodeAudioData` has emptied the first copy by now. */
+async function fallback(bytes: ArrayBuffer): Promise<AudioBuffer | null> {
+  const a = readAiff(bytes)
+  if (!a) return null
+  const ctx = new OfflineAudioContext(2, Math.ceil((a.channels[0].length * RATE) / a.rate), RATE)
+  const src = ctx.createBufferSource()
+  src.buffer = ctx.createBuffer(Math.min(2, a.channels.length), a.channels[0].length, a.rate)
+  for (let c = 0; c < src.buffer.numberOfChannels; c++) src.buffer.copyToChannel(a.channels[c], c)
+  src.connect(ctx.destination); src.start()
+  return ctx.startRendering()
 }
 
 /** Highest frequency within 65 dB of the loudest one, averaged over excerpts. Lossy encoders cut this early. */
