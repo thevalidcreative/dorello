@@ -3,6 +3,7 @@ import type { PcmStereo } from '../engine/separation/demucs'
 import { stft } from '../engine/dsp/fft'
 import { rms, toDb } from '../engine/dsp/util'
 import { readAiff } from './aiff'
+import { readFlac } from './flac'
 import { desktop } from '../platform/desktop'
 
 export const RATE = 44100
@@ -28,7 +29,7 @@ export async function decodeFile(file: File): Promise<Decoded> {
     buf = await new OfflineAudioContext(2, 1, RATE).decodeAudioData(bytes)
   } catch {
     const other = await fallback(await file.arrayBuffer()).catch(() => null)
-    if (!other) throw new Error(`${desktop ? 'Dorello' : 'Your browser'} can't decode ${file.name}. Convert it to WAV, MP3 or FLAC and try again.`)
+    if (!other) throw new Error(`${desktop ? 'Dorello' : 'Your browser'} can't decode ${file.name}. Convert it to WAV or MP3 and try again.`)
     buf = other
   }
   const l = buf.getChannelData(0)
@@ -51,7 +52,7 @@ export async function decodeFile(file: File): Promise<Decoded> {
 
 /** For files the browser itself cannot open. `decodeAudioData` has emptied the first copy by now. */
 async function fallback(bytes: ArrayBuffer): Promise<AudioBuffer | null> {
-  const a = readAiff(bytes)
+  const a = readAiff(bytes) ?? await readFlac(bytes)
   if (!a) return null
   const ctx = new OfflineAudioContext(2, Math.ceil((a.channels[0].length * RATE) / a.rate), RATE)
   const src = ctx.createBufferSource()

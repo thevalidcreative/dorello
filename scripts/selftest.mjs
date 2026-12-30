@@ -11,6 +11,8 @@ for (const d of [songs, join(dir, 'library')]) mkdirSync(d)
 copyFileSync('public/demo/demo-in-g.mp3', join(songs, 'demo.mp3'))
 copyFileSync('public/demo/demo-in-g.mp3', join(songs, 'demo whole.mp3'))
 for (const f of readdirSync('e2e/audio')) copyFileSync(join('e2e/audio', f), join(songs, `format ${f}`))
+// Safari's engine refuses FLAC files from recent versions of FFmpeg, so one is made with whatever is installed.
+try { execFileSync('ffmpeg', ['-v', 'error', '-ss', '6', '-t', '2.5', '-i', 'public/demo/demo-in-g.mp3', join(songs, 'format fresh.flac')]) } catch { console.log('No ffmpeg here: the fresh FLAC file is left out.') }
 if (long) execFileSync('ffmpeg', ['-v', 'error', '-stream_loop', '-1', '-i', 'public/demo/demo-in-g.mp3', '-t', String(long), '-b:a', '192k', join(songs, 'demo-long.mp3')])
 
 const limit = 25 * 60_000
