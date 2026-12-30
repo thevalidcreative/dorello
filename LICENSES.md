@@ -21,5 +21,6 @@ The desktop app also contains:
 | ONNX Runtime, with its WebGPU libraries | MIT, Copyright (c) Microsoft Corporation | [microsoft/onnxruntime](https://github.com/microsoft/onnxruntime) and its [third-party notices](https://github.com/microsoft/onnxruntime/blob/main/ThirdPartyNotices.txt) |
 | Tauri | MIT or Apache-2.0 | [tauri-apps/tauri](https://github.com/tauri-apps/tauri) |
 | ort | MIT or Apache-2.0 | [pykeio/ort](https://github.com/pykeio/ort) |
+| Symphonia (audio decoders) | MPL-2.0, unmodified | [pdeljanov/Symphonia](https://github.com/pdeljanov/Symphonia) |
 
 Its other Rust dependencies are MIT, Apache-2.0, BSD, ISC, Zlib, Unicode-3.0, CDLA-Permissive-2.0 or, unmodified, MPL-2.0; see `src-tauri/Cargo.lock`.

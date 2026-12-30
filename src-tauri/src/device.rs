@@ -85,17 +85,20 @@ pub fn compare(model: &Path, file: &Path, keep_going: &dyn Fn() -> bool) -> Resu
         .collect();
     let time = |d: Device, limits: &[Option<Duration>]| -> Result<f32, String> {
         let mut m = Demucs::load(model, d)?;
+        let mut best = f32::MAX;
         for limit in limits {
             if !keep_going() {
                 return Err(CANCELLED.into());
             }
             m.limit = *limit;
             m.run(&x)?;
+            best = best.min(m.last);
         }
-        Ok(m.last)
+        Ok(best)
     };
     let mut v = Verdict::default();
-    let processor = time(Device::Processor, &[None])?;
+    // Twice, so that something else running for a moment does not decide it.
+    let processor = time(Device::Processor, &[None, None])?;
     v.processor = Some(processor);
     if !has_card() {
         v.problem = Some(NO_CARD.into());

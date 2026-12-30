@@ -57,6 +57,11 @@ export async function loadAudio(id: string, shared: boolean, only?: (track: stri
   return out
 }
 /** Asks where to save. False when the person cancels. */
+/** For files the web view cannot open. */
+export async function decodeAudio(bytes: ArrayBuffer): Promise<{ rate: number; channels: Float32Array<ArrayBuffer>[] }> {
+  const b = await call<ArrayBuffer>('decode_audio', new Uint8Array(bytes)), [rate, n] = new Uint32Array(b, 0, 2), size = (b.byteLength - 8) / 4 / n
+  return { rate, channels: Array.from({ length: n }, (_, c) => new Float32Array(b, 8 + c * size * 4, size)) }
+}
 export const saveFile = async (b: Blob, name: string) => call<boolean>('save_file', new Uint8Array(await b.arrayBuffer()), { 'x-name': encodeURIComponent(name) })
 
 /** The small models run natively too, because many system web views allow only one thread. */

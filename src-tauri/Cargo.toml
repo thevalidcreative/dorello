@@ -23,6 +23,7 @@ sha2 = "0.10"
 trash = "5"
 sysinfo = { version = "0.40", default-features = false, features = ["system"] }
 percent-encoding = "2"
+symphonia = { version = "0.6.1", default-features = false, features = ["aac", "alac", "isomp4", "adpcm", "mp3", "flac", "vorbis", "ogg", "pcm", "wav", "aiff", "caf"] }
 
 [target.'cfg(windows)'.dependencies]
 windows = { version = "0.62", features = ["Win32_Graphics_Dxgi", "Win32_Graphics_Dxgi_Common"] }

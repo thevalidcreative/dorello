@@ -182,3 +182,22 @@ fn small_models_run_on_raw_bytes() {
     p.close("pitch");
     assert!(p.run("pitch", &shape, &x).is_err());
 }
+
+#[test]
+fn decodes_every_format_but_opus_without_the_system() {
+    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../e2e/audio");
+    let mut seen = 0;
+    for f in fs::read_dir(folder).unwrap().flatten().map(|f| f.path()) {
+        if f.extension().is_some_and(|e| e == "opus") {
+            continue;
+        }
+        let d = dorello_lib::decode::decode(fs::read(&f).unwrap()).unwrap_or_else(|e| panic!("{f:?}: {e}"));
+        let seconds = d.channels[0].len() as f32 / d.rate as f32;
+        let peak = d.channels.iter().flatten().fold(0f32, |a, v| a.max(v.abs()));
+        assert!(d.channels.len() == 2 && d.channels[0].len() == d.channels[1].len(), "{f:?}");
+        assert!((seconds - 2.5).abs() < 0.15 && peak > 0.05 && peak < 1.2, "{f:?}: {seconds} s, peak {peak}");
+        seen += 1;
+    }
+    assert!(seen >= 10);
+    assert!(dorello_lib::decode::decode(b"this is not audio".to_vec()).is_err());
+}

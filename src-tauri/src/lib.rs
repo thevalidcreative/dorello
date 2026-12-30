@@ -1,3 +1,4 @@
+pub mod decode;
 pub mod device;
 pub mod engine;
 pub mod infer;
@@ -101,6 +102,18 @@ async fn audio_tracks(core: Shared<'_>, id: String) -> Res<Vec<(String, f64)>> {
 #[tauri::command]
 async fn audio_load(core: Shared<'_>, id: String, track: String) -> Res<Response> {
     background(&core, move |c| c.library.load_track(&id, &track).map(Response::new)).await
+}
+
+/// The rate, the number of channels and then each channel's samples.
+#[tauri::command]
+async fn decode_audio(request: Request<'_>) -> Res<Response> {
+    let bytes = body(&request)?.to_vec();
+    let d = tauri::async_runtime::spawn_blocking(move || decode::decode(bytes)).await.map_err(|e| e.to_string())??;
+    let mut out = Vec::with_capacity(8 + d.channels.len() * d.channels[0].len() * 4);
+    out.extend(d.rate.to_le_bytes());
+    out.extend((d.channels.len() as u32).to_le_bytes());
+    d.channels.iter().flatten().for_each(|v| out.extend(v.to_le_bytes()));
+    Ok(Response::new(out))
 }
 
 /// Asks where to put an exported file. False means the person cancelled.
@@ -367,7 +380,7 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
-            library_list, library_load, library_save, library_delete, library_usage, library_reveal, audio_save, audio_tracks, audio_load, save_file, computer, split, cancel, model_download, model_remove,
+            library_list, library_load, library_save, library_delete, library_usage, library_reveal, audio_save, audio_tracks, audio_load, decode_audio, save_file, computer, split, cancel, model_download, model_remove,
             compare_devices, infer_open, infer_run, infer_close, selftest, selftest_file, selftest_done
         ])
         .run(tauri::generate_context!())

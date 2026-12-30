@@ -4,7 +4,7 @@ import { stft } from '../engine/dsp/fft'
 import { rms, toDb } from '../engine/dsp/util'
 import { readAiff } from './aiff'
 import { readFlac } from './flac'
-import { desktop } from '../platform/desktop'
+import { decodeAudio, desktop } from '../platform/desktop'
 
 export const RATE = 44100
 export interface Decoded { l: Float32Array; r: Float32Array; meta: AudioMeta }
@@ -52,7 +52,7 @@ export async function decodeFile(file: File): Promise<Decoded> {
 
 /** For files the browser itself cannot open. `decodeAudioData` has emptied the first copy by now. */
 async function fallback(bytes: ArrayBuffer): Promise<AudioBuffer | null> {
-  const a = readAiff(bytes) ?? await readFlac(bytes)
+  const a = readAiff(bytes) ?? await readFlac(bytes) ?? (desktop ? await decodeAudio(bytes) : null)
   if (!a) return null
   const ctx = new OfflineAudioContext(2, Math.ceil((a.channels[0].length * RATE) / a.rate), RATE)
   const src = ctx.createBufferSource()
