@@ -20,12 +20,13 @@ const rq = async (method, path, body) => {
   if (v?.error) throw new Error(`${v.error}: ${v.message}`)
   return v
 }
-let S = '', fails = 0, running = null, page = null
+let S = '', fails = 0, running = null, browser = null, page = null
 const ok = (name, good, extra = '') => { if (!good) fails++; console.log(good ? 'PASS' : 'FAIL', name, extra) }
 const attach = async () => {
   const url = `http://127.0.0.1:${port}`
   for (let i = 0; !(await fetch(`${url}/json/version`).then((r) => r.ok, () => false)); i++) { if (i > 60) throw new Error(`no window to attach to (app ${running.exitCode ?? 'running'})`); await wait(500) }
-  const context = (await chromium.connectOverCDP(url)).contexts()[0]
+  browser = await chromium.connectOverCDP(url)
+  const context = browser.contexts()[0]
   page = context.pages()[0] ?? (await context.waitForEvent('page'))
   page.setDefaultTimeout(15_000)
 }
@@ -100,9 +101,9 @@ try {
   ok('export MIDI', (await exported(`${name}.mid`, 'All parts, one track each')).subarray(0, 4).toString() === 'MThd')
   ok('export notes', (await exported(`${name} notes.csv`, 'Notes CSV')).toString().trim().split('\n').length === before)
   await js('window.mark = 1'); const project = await exported(`${name}.dorello`, 'Save project file'); ok('export project', project.subarray(0, 7).toString() === 'DORELL1' && project.length > 40e6, `${(project.length / 1e6).toFixed(0)} MB`)
-  // The debugging connection reports every message to the app and may break off after one of this size. The app itself must not.
-  await wait(1000)
-  if (page?.isClosed()) { console.log('NOTE the debugging connection closed; attaching again'); await attach() }
+  // Playwright's connection sees every message to the app and breaks off after one of this size, so it is made again.
+  // The mark shows that the page itself has not restarted.
+  if (win) { await wait(3000); await browser.close().catch(() => {}); await attach() }
   ok('the app carries on after a large export', (running?.exitCode ?? null) === null && (await js('return window.mark')) === 1); await shot('export')
 
   // Stop a running analysis, then start over.
@@ -120,6 +121,8 @@ try {
   ok('delete removes the folder', !folders().includes(mine))
 
   await go('Settings'); await seen('Split songs on'); await wait(500); const st = await text(); ok('settings show the comparison', /not used|graphics card \d/.test(st), st.match(/(Your graphics card is not used|For 8 seconds)[^\n]*/)?.[0]); await shot('settings')
-} catch (e) { fails++; console.log('CRASH', e.message); await shot('crash').catch(() => {}) }
+} catch (e) { fails++; console.log('CRASH', e.message)
+  if (win) console.log(`NOTE app ${running?.exitCode ?? 'running'}, connected ${browser?.isConnected()}, page closed ${page?.isClosed()}, windows ${await fetch(`http://127.0.0.1:${port}/json/list`).then((r) => r.text(), (x) => x.message)}`)
+  await shot('crash').catch(() => {}) }
 await stop(); driver?.kill()
 console.log(`${fails} failures`); process.exit(fails ? 1 : 0)
