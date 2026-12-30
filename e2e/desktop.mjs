@@ -101,9 +101,9 @@ try {
   ok('export MIDI', (await exported(`${name}.mid`, 'All parts, one track each')).subarray(0, 4).toString() === 'MThd')
   ok('export notes', (await exported(`${name} notes.csv`, 'Notes CSV')).toString().trim().split('\n').length === before)
   await js('window.mark = 1'); const project = await exported(`${name}.dorello`, 'Save project file'); ok('export project', project.subarray(0, 7).toString() === 'DORELL1' && project.length > 40e6, `${(project.length / 1e6).toFixed(0)} MB`)
-  // The debugging connection reports every message to the app and may break off after one of this size. The app itself must not.
-  await wait(1000)
-  if (win && (!browser.isConnected() || page.isClosed())) { console.log('NOTE the debugging connection closed; attaching again'); await attach() }
+  // Playwright's connection sees every message to the app and breaks off after one of this size, so it is made again.
+  // The mark shows that the page itself has not restarted.
+  if (win) { await wait(3000); await browser.close().catch(() => {}); await attach() }
   ok('the app carries on after a large export', (running?.exitCode ?? null) === null && (await js('return window.mark')) === 1); await shot('export')
 
   // Stop a running analysis, then start over.
