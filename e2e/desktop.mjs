@@ -22,14 +22,17 @@ const rq = async (method, path, body) => {
 }
 let S = '', fails = 0, running = null, page = null
 const ok = (name, good, extra = '') => { if (!good) fails++; console.log(good ? 'PASS' : 'FAIL', name, extra) }
+const attach = async () => {
+  const url = `http://127.0.0.1:${port}`
+  for (let i = 0; !(await fetch(`${url}/json/version`).then((r) => r.ok, () => false)); i++) { if (i > 60) throw new Error(`no window to attach to (app ${running.exitCode ?? 'running'})`); await wait(500) }
+  const context = (await chromium.connectOverCDP(url)).contexts()[0]
+  page = context.pages()[0] ?? (await context.waitForEvent('page'))
+  page.setDefaultTimeout(15_000)
+}
 const start = async () => {
   if (win) {
     running = spawn(app, [], { stdio: 'inherit', env: { ...env, DORELLO_DEBUG_PORT: `${port}` } })
-    const url = `http://127.0.0.1:${port}`
-    for (let i = 0; !(await fetch(`${url}/json/version`).then((r) => r.ok, () => false)); i++) { if (i > 60) throw new Error(`no window to attach to (app ${running.exitCode ?? 'running'})`); await wait(500) }
-    const context = (await chromium.connectOverCDP(url)).contexts()[0]
-    page = context.pages()[0] ?? (await context.waitForEvent('page'))
-    page.setDefaultTimeout(15_000)
+    await attach()
   } else {
     S = `/session/${(await rq('POST', '/session', { capabilities: { alwaysMatch: { 'webkitgtk:browserOptions': { binary: app } } } })).sessionId}`
     await rq('POST', `${S}/timeouts`, { script: 60_000 })
@@ -96,7 +99,11 @@ try {
   await click('Export'); const name = song(mine).name
   ok('export MIDI', (await exported(`${name}.mid`, 'All parts, one track each')).subarray(0, 4).toString() === 'MThd')
   ok('export notes', (await exported(`${name} notes.csv`, 'Notes CSV')).toString().trim().split('\n').length === before)
-  const project = await exported(`${name}.dorello`, 'Save project file'); ok('export project', project.subarray(0, 7).toString() === 'DORELL1' && project.length > 40e6, `${(project.length / 1e6).toFixed(0)} MB`); await shot('export')
+  await js('window.mark = 1'); const project = await exported(`${name}.dorello`, 'Save project file'); ok('export project', project.subarray(0, 7).toString() === 'DORELL1' && project.length > 40e6, `${(project.length / 1e6).toFixed(0)} MB`)
+  // The debugging connection reports every message to the app and may break off after one of this size. The app itself must not.
+  await wait(1000)
+  if (page?.isClosed()) { console.log('NOTE the debugging connection closed; attaching again'); await attach() }
+  ok('the app carries on after a large export', (running?.exitCode ?? null) === null && (await js('return window.mark')) === 1); await shot('export')
 
   // Stop a running analysis, then start over.
   await js('document.querySelector("header a[href=\\"/\\"]").click()'); await seen('Drop songs here'); await choose('first.mp3'); await seen('How should it be read'); await shot('prepare')
