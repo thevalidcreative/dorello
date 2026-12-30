@@ -10,7 +10,7 @@
     "frontendDist": "../dist"
   },
   "app": {
-    "windows": [{ "title": "Dorello", "width": 1320, "height": 860, "minWidth": 400, "minHeight": 560, "backgroundColor": "#151719", "dragDropEnabled": false }],
+    "windows": [{ "create": false, "title": "Dorello", "width": 1320, "height": 860, "minWidth": 400, "minHeight": 560, "backgroundColor": "#151719", "dragDropEnabled": false }],
     "security": {
       "csp": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval' blob:; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; media-src 'self' blob:; connect-src 'self' blob: ipc: http://ipc.localhost",
       "dangerousDisableAssetCspModification": ["style-src"],

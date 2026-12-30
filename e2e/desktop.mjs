@@ -24,7 +24,7 @@ const ok = (name, good, extra = '') => { if (!good) fails++; console.log(good ? 
 const start = async () => {
   // On Windows the driver attaches to an app that is already running.
   if (win) {
-    running = spawn(app, [], { stdio: 'inherit', env: { ...env, WEBVIEW2_USER_DATA_FOLDER: join(dir, 'webview'), WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: '--remote-debugging-port=9518' } })
+    running = spawn(app, [], { stdio: 'inherit', env: { ...env, DORELLO_DEBUG_PORT: '9518' } })
     for (let i = 0; ; i++) { if (await fetch('http://127.0.0.1:9518/json/version').then((r) => r.ok, () => false)) break; if (i > 60) throw new Error(`no window to attach to (app ${running.exitCode ?? 'running'})`); await wait(500) }
   }
   const caps = win ? { browserName: 'webview2', 'ms:edgeOptions': { debuggerAddress: '127.0.0.1:9518' } } : { 'webkitgtk:browserOptions': { binary: app } }

@@ -10,8 +10,8 @@ The desktop companion to [dorello.thevalidcreative.com](https://dorello.thevalid
 | --- | --- |
 | Mac with an Apple chip, macOS 14 or later | `.dmg` |
 | Windows 10 or 11, 64-bit | `-setup.exe` |
-| Ubuntu or Debian | `.deb` |
-| Other Linux | `.AppImage` |
+| Ubuntu 24.04 or later, Debian 13 or later | `.deb` |
+| Other Linux from 2024 or later | `.AppImage` |
 
 **The first time you open it**
 

@@ -171,12 +171,17 @@ npm run validate -- OUT pop_G --stems         # clean stems
 - The model has no organ, strings or brass output. Those land in keyboard, guitar or other, and the app says what the
   stem sounds like instead of claiming an instrument.
 - Sections are named Verse and Chorus only when there is singing. Otherwise they are Part A, Part B and so on.
-- The **WebGPU** path has not been run on a real graphics card, so it is off unless chosen in Settings. If it fails, the
-  app falls back to the processor.
-- Tested in Chromium and in WebKitGTK (the engine Safari is built on), not on a real iPhone or in Firefox.
+- On the website the **WebGPU** path has not been run on a real graphics card, so it is off unless chosen in Settings. If
+  it fails, the app falls back to the processor.
+- In the desktop app the graphics card has only been tried on an Apple chip in a virtual machine, where it gave right
+  results but was slower than the processor. NVIDIA, AMD and Intel cards are untested. Results are checked while splitting.
+- The desktop app needs an Apple chip on a Mac; there is no version for Intel Macs. It is not signed with a paid certificate,
+  so Mac and Windows warn the first time it is opened.
+- The website is tested in Chromium, Firefox and WebKit, but not on a real phone.
 - Splitting a song on a phone runs in a low-memory mode and the browser may still stop it.
 - Without a graphics card, analysis takes roughly twice the length of the song (measured on 4 threads: 36 s song in 60 s,
-  45 s in 79 s). There is no length limit, but songs over 10 minutes need a lot of memory and are untested.
+  45 s in 79 s). There is no length limit, but on the website songs over 10 minutes need a lot of memory and are
+  untested. The desktop app has split and read a 20-minute recording.
 - The tempo is sometimes read at double or half speed. Theory has buttons to correct it.
 
 ## Tests

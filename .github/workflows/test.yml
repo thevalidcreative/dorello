@@ -137,6 +137,11 @@ jobs:
         run: |
           if [ "$RUNNER_OS" = Linux ]; then run="xvfb-run -a dbus-run-session"; fi
           $run node scripts/selftest.mjs "$APP" ${{ matrix.long }}
+      - name: The AppImage tests itself
+        if: runner.os == 'Linux'
+        run: |
+          chmod +x src-tauri/target/release/bundle/appimage/*.AppImage
+          APPIMAGE_EXTRACT_AND_RUN=1 xvfb-run -a dbus-run-session node scripts/selftest.mjs src-tauri/target/release/bundle/appimage/*.AppImage
       - name: Click through the app
         if: runner.os != 'macOS'
         shell: bash

@@ -356,6 +356,14 @@ pub fn run() {
                 busy: Default::default(),
                 small: Default::default(),
             }));
+            let window = tauri::WebviewWindowBuilder::from_config(app.handle(), &app.config().app.windows[0])?;
+            // Lets the click-through test attach on Windows, where the usual variable is ignored for administrators.
+            #[cfg(windows)]
+            let window = match std::env::var("DORELLO_DEBUG_PORT").ok().and_then(|p| p.parse::<u16>().ok()) {
+                Some(port) => window.additional_browser_args(&format!("--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --remote-debugging-port={port}")),
+                None => window,
+            };
+            window.build()?;
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
