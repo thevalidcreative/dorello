@@ -51,6 +51,29 @@ impl Verdict {
     }
 }
 
+const NO_CARD: &str = "no supported graphics card was found";
+
+/// Computers without a card may offer an emulated one that needs minutes for a few seconds of music and cannot be
+/// stopped half-way, so it must not even be tried.
+#[cfg(windows)]
+pub fn has_card() -> bool {
+    use windows::Win32::Graphics::Dxgi::{CreateDXGIFactory1, IDXGIFactory1, DXGI_ADAPTER_FLAG_SOFTWARE};
+    const MICROSOFT: u32 = 0x1414;
+    let Ok(factory) = (unsafe { CreateDXGIFactory1::<IDXGIFactory1>() }) else { return true };
+    (0..)
+        .map_while(|i| unsafe { factory.EnumAdapters1(i) }.ok())
+        .filter_map(|a| unsafe { a.GetDesc1() }.ok())
+        .any(|d| d.VendorId != MICROSOFT && d.Flags & DXGI_ADAPTER_FLAG_SOFTWARE.0 as u32 == 0)
+}
+#[cfg(target_os = "linux")]
+pub fn has_card() -> bool {
+    fs::read_dir("/dev/dri").is_ok_and(|d| d.flatten().any(|e| e.file_name().to_string_lossy().starts_with("renderD")))
+}
+#[cfg(target_os = "macos")]
+pub fn has_card() -> bool {
+    true
+}
+
 /// Times both on the same noise. Noise is loud everywhere, so wrong graphics results are always noticed.
 pub fn compare(model: &Path, file: &Path, keep_going: &dyn Fn() -> bool) -> Result<Verdict, String> {
     let mut seed = 1u32;
@@ -74,11 +97,16 @@ pub fn compare(model: &Path, file: &Path, keep_going: &dyn Fn() -> bool) -> Resu
     let mut v = Verdict::default();
     let processor = time(Device::Processor, &[None])?;
     v.processor = Some(processor);
+    if !has_card() {
+        v.problem = Some(NO_CARD.into());
+        v.save(file);
+        return Ok(v);
+    }
     v.trying = true;
     v.save(file);
-    // The first run on a graphics card compiles its programs, so the second one counts. Computers without a real card
-    // may offer an emulated one that needs minutes, so neither run may go on once it has clearly lost.
-    let limits = [30.0 + 4.0 * processor, 1.5 * processor].map(|s| Some(Duration::from_secs_f32(s)));
+    // The first run on a graphics card compiles its programs, so the second one counts. Neither run may go on
+    // once it has clearly lost.
+    let limits = [45.0 + 4.0 * processor, 1.5 * processor].map(|s| Some(Duration::from_secs_f32(s)));
     let graphics = time(Device::Graphics, &limits);
     v.trying = false;
     match graphics {
@@ -96,7 +124,7 @@ pub fn compare(model: &Path, file: &Path, keep_going: &dyn Fn() -> bool) -> Resu
 /// Runtime errors carry source paths and code; people need the last sentence.
 pub fn short(e: &str) -> String {
     if e.contains("adapter") {
-        return "no supported graphics card was found".into();
+        return NO_CARD.into();
     }
     let line = e.lines().rev().find(|l| !l.trim().is_empty()).unwrap_or(e).trim();
     line.chars().take(200).collect()

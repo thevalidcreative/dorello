@@ -83,3 +83,29 @@ fn stops_at_the_time_limit() {
     demucs.limit = None;
     assert!(separate::Model::run(&mut demucs, &x).is_ok());
 }
+
+/// Runs where there is a real graphics card. Elsewhere it says why it did not.
+#[test]
+#[ignore]
+fn splits_on_the_graphics_card() {
+    if !device::has_card() {
+        return println!("graphics: not tested here, there is no graphics card");
+    }
+    let m = setup();
+    let d = tempfile::tempdir().unwrap();
+    let mix = d.path().join("mix.wav");
+    song(&mix, 24);
+    let out = |s: &str| d.path().join(format!("{s}.wav"));
+    let t = Instant::now();
+    let r = engine::Demucs::load(&m, engine::Device::Graphics).and_then(|mut demucs| {
+        demucs.limit = Some(std::time::Duration::from_secs(60));
+        separate::separate(&mix, out, 1.0, &mut demucs, |_| true)
+    });
+    match r {
+        Err(e) if e == engine::TOO_SLOW || e.contains("adapter") => return println!("graphics: not tested here, {}", device::short(&e)),
+        r => r.unwrap(),
+    }
+    println!("graphics: 24 s of audio in {:.1} s", t.elapsed().as_secs_f32());
+    assert!(energy(&out("bass"), 1, 3) > 10.0 * energy(&out("drums"), 1, 3), "bass");
+    assert!(energy(&out("drums"), 13, 15) > 10.0 * energy(&out("bass"), 13, 15), "drums");
+}

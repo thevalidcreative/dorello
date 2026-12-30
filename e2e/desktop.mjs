@@ -11,7 +11,7 @@ for (const d of [lib, out, songs, shots]) mkdirSync(d, { recursive: true })
 for (const f of ['first.mp3', 'second.mp3']) copyFileSync('public/demo/demo-in-g.mp3', join(songs, f))
 writeFileSync(join(songs, 'broken.mp3'), 'this is not audio')
 
-const env = { ...process.env, TAURI_AUTOMATION: 'true', TAURI_WEBVIEW_AUTOMATION: 'true', DORELLO_LIBRARY: lib, DORELLO_EXPORTS: out, DORELLO_MODELS: process.env.DORELLO_MODELS ?? join(dir, 'models'), WEBVIEW2_USER_DATA_FOLDER: join(dir, 'webview') }
+const env = { ...process.env, TAURI_AUTOMATION: 'true', TAURI_WEBVIEW_AUTOMATION: 'true', DORELLO_LIBRARY: lib, DORELLO_EXPORTS: out, DORELLO_MODELS: process.env.DORELLO_MODELS ?? join(dir, 'models') }
 const driver = win ? spawn(join(process.env.EDGEWEBDRIVER ?? '', 'msedgedriver.exe'), [`--port=${port}`], { stdio: 'ignore', env }) : spawn('WebKitWebDriver', [`--port=${port}`], { stdio: 'ignore', env })
 const wait = (ms) => new Promise((r) => setTimeout(r, ms))
 const rq = async (method, path, body) => {
@@ -19,15 +19,20 @@ const rq = async (method, path, body) => {
   if (v?.error) throw new Error(`${v.error}: ${v.message}`)
   return v
 }
-let S = '', fails = 0
+let S = '', fails = 0, running = null
 const ok = (name, good, extra = '') => { if (!good) fails++; console.log(good ? 'PASS' : 'FAIL', name, extra) }
 const start = async () => {
-  const caps = win ? { browserName: 'webview2', 'ms:edgeOptions': { binary: app, args: [], webviewOptions: {} } } : { 'webkitgtk:browserOptions': { binary: app } }
+  // On Windows the driver attaches to an app that is already running.
+  if (win) {
+    running = spawn(app, [], { stdio: 'inherit', env: { ...env, WEBVIEW2_USER_DATA_FOLDER: join(dir, 'webview'), WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: '--remote-debugging-port=9518' } })
+    for (let i = 0; ; i++) { if (await fetch('http://127.0.0.1:9518/json/version').then((r) => r.ok, () => false)) break; if (i > 60) throw new Error(`no window to attach to (app ${running.exitCode ?? 'running'})`); await wait(500) }
+  }
+  const caps = win ? { browserName: 'webview2', 'ms:edgeOptions': { debuggerAddress: '127.0.0.1:9518' } } : { 'webkitgtk:browserOptions': { binary: app } }
   S = `/session/${(await rq('POST', '/session', { capabilities: { alwaysMatch: caps } })).sessionId}`
   await rq('POST', `${S}/timeouts`, { script: 60_000 })
   await until('the window', '!!document.querySelector("header")', 30_000)
 }
-const stop = async () => { await rq('DELETE', S).catch(() => {}); S = ''; await wait(1500) }
+const stop = async () => { await rq('DELETE', S).catch(() => {}); S = ''; running?.kill(); running = null; await wait(1500) }
 const js = (code, ...args) => rq('POST', `${S}/execute/sync`, { script: code, args })
 const text = () => js('return document.body.innerText')
 const until = async (what, code, ms = 15_000) => { const t = Date.now(); while (!(await js(`return ${code}`).catch(() => false))) { if (Date.now() - t > ms) throw new Error(`waited ${ms / 1000} s for ${what}. On screen: ${(await text()).slice(0, 500)}`); await wait(250) } }
