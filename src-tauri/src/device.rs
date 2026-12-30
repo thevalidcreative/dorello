@@ -1,11 +1,12 @@
 //! Which of the processor and the graphics card splits songs faster on this computer. Measured once and remembered.
 use std::fs;
 use std::path::Path;
+use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 
 use crate::engine::{Demucs, Device};
-use crate::separate::{Model, SEGMENT};
+use crate::separate::{Model, CANCELLED, SEGMENT};
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase", default)]
@@ -59,41 +60,36 @@ pub fn compare(model: &Path, file: &Path, keep_going: &dyn Fn() -> bool) -> Resu
             seed as f32 / u32::MAX as f32 * 2.0 - 1.0
         })
         .collect();
-    let time = |d: Device, runs: usize| -> Result<f32, String> {
+    let time = |d: Device, limits: &[Option<Duration>]| -> Result<f32, String> {
         let mut m = Demucs::load(model, d)?;
-        for _ in 0..runs {
+        for limit in limits {
             if !keep_going() {
-                return Err(crate::separate::CANCELLED.into());
+                return Err(CANCELLED.into());
             }
+            m.limit = *limit;
             m.run(&x)?;
         }
         Ok(m.last)
     };
-    let mut v = Verdict { trying: true, ..Default::default() };
+    let mut v = Verdict::default();
+    let processor = time(Device::Processor, &[None])?;
+    v.processor = Some(processor);
+    v.trying = true;
     v.save(file);
-    // The first run on a graphics card compiles its programs, so the second one counts.
-    let graphics = time(Device::Graphics, 2);
+    // The first run on a graphics card compiles its programs, so the second one counts. Computers without a real card
+    // may offer an emulated one that needs minutes, so neither run may go on once it has clearly lost.
+    let limits = [30.0 + 4.0 * processor, 1.5 * processor].map(|s| Some(Duration::from_secs_f32(s)));
+    let graphics = time(Device::Graphics, &limits);
     v.trying = false;
     match graphics {
         Ok(s) => v.graphics = Some(s),
-        Err(e) if e == crate::separate::CANCELLED => {
+        Err(e) if e == CANCELLED => {
             let _ = fs::remove_file(file);
             return Err(e);
         }
         Err(e) => v.problem = Some(short(&e)),
     }
     v.save(file);
-    if v.graphics.is_some() {
-        match time(Device::Processor, 1) {
-            Ok(s) => v.processor = Some(s),
-            Err(e) if e == crate::separate::CANCELLED => {
-                let _ = fs::remove_file(file);
-                return Err(e);
-            }
-            Err(e) => return Err(e),
-        }
-        v.save(file);
-    }
     Ok(v)
 }
 

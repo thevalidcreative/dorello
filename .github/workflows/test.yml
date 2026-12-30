@@ -20,8 +20,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with: { node-version: 24, cache: npm }
       - run: npm ci
       - run: npm run lint
@@ -44,8 +44,8 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with: { node-version: 24, cache: npm }
       - run: npm ci
       - run: npx playwright install --with-deps ${{ matrix.engine }}
@@ -54,7 +54,7 @@ jobs:
       - run: npm run build
       - run: npx playwright test --project ${{ matrix.browser }}
       - if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with: { name: 'website-${{ matrix.browser }}', path: test-results }
 
   desktop:
@@ -71,14 +71,14 @@ jobs:
     env:
       DORELLO_MODELS: ${{ github.workspace }}/.models
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with: { node-version: 24, cache: npm }
       - uses: dtolnay/rust-toolchain@stable
         with: { components: clippy }
       - uses: Swatinem/rust-cache@v2
         with: { workspaces: src-tauri }
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with: { path: .models, key: htdemucs-6s-a3f5050696cd }
       - if: runner.os == 'Linux'
         run: |
@@ -100,7 +100,7 @@ jobs:
         working-directory: src-tauri
       - name: Build the installers
         run: npx tauri build
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: installers-${{ matrix.name }}
           if-no-files-found: error
@@ -150,7 +150,7 @@ jobs:
           grep -E '^(FAIL|CRASH)' click.txt | sed 's/^/::error title=Click test::/' || true
           exit $code
       - if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with: { name: 'screens-${{ matrix.name }}', path: test-results, if-no-files-found: ignore }
 
   release:
@@ -161,8 +161,8 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
         with: { pattern: installers-*, path: files, merge-multiple: true }
       - env:
           GH_TOKEN: ${{ github.token }}

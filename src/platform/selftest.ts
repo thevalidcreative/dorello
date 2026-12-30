@@ -50,7 +50,7 @@ export async function runSelftest(names: string[]) {
     }
     // Some systems only allow sound after a click, so this is reported but does not fail the test.
     let played: number | string = 0
-    try { player.toggle(); await wait(1500); played = player.position; player.pause() } catch (e) { played = String(e) }
+    try { player.toggle(); await wait(2500); played = player.position; player.pause() } catch (e) { played = String(e) }
     const c = await computer()
     const report = { ok: !problems.length, problems, songs, played, computer: c, device: useSettings.getState().device, sharedMemory: canShare, isolated: globalThis.crossOriginIsolated, webView: navigator.userAgent, total: Math.round((performance.now() - start) / 1000) }
     await selftest.done(report, report.ok)

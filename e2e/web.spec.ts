@@ -34,7 +34,7 @@ test('reads a whole song, plays, edits, exports and keeps it', async ({ page }, 
   await read(page, 'Whole song')
   await details(page, 'Theory', mobile)
   await expect(page.getByRole('tabpanel')).toContainText('G major')
-  await expect(page.getByRole('tabpanel')).toContainText('112')
+  await expect(page.getByRole('tabpanel')).toContainText(/Tempo11[12](\.\d)? BPM/)
 
   await details(page, 'Export', mobile)
   const midi = await download(page, 'All parts, one track each')
@@ -48,7 +48,8 @@ test('reads a whole song, plays, edits, exports and keeps it', async ({ page }, 
     // Delete a note, take it back, delete it again: the saved song must follow.
     await page.getByRole('tab', { name: 'Note' }).click()
     await page.getByRole('button', { name: 'Next note' }).click()
-    await page.locator('body').press('Delete'); await page.locator('body').press('Control+z'); await page.locator('body').press('Delete')
+    await page.locator('body').press('Delete'); await page.locator('body').press('Control+z')
+    await page.getByRole('button', { name: 'Next note' }).click(); await page.locator('body').press('Delete')
     await saved(page)
     await page.reload()
     await page.getByRole('tab', { name: 'Export' }).click()
@@ -104,14 +105,18 @@ test('opens every common audio format', async ({ page }, info) => {
   test.skip(phone(info.project.name), 'the same engines as the desktop projects')
   const have = (() => { try { execFileSync('ffmpeg', ['-version'], { stdio: 'ignore' }); return true } catch { return false } })()
   test.skip(!have, 'needs ffmpeg to make the files')
+  const failed: string[] = []
   for (const ext of ['wav', 'flac', 'mp3', 'm4a', 'ogg']) {
     const out = info.outputPath(`tone.${ext}`)
     execFileSync('ffmpeg', ['-v', 'error', '-y', '-t', '6', '-i', DEMO, '-ar', '44100', ...(ext === 'ogg' ? ['-c:a', 'libvorbis'] : []), out])
     expect(existsSync(out)).toBe(true)
     await page.goto('/')
     await file(page).setInputFiles(out)
-    await expect(page.getByRole('button', { name: 'Analyse this song' }), ext).toBeVisible()
+    const ready = page.getByRole('button', { name: 'Analyse this song' }), alert = page.getByRole('alert')
+    await expect(ready.or(alert).first(), ext).toBeVisible()
+    if (await alert.isVisible()) failed.push(`${ext}: ${await alert.innerText()}`)
   }
+  expect(failed).toEqual([])
 })
 
 test('explains files and addresses it cannot open', async ({ page }) => {

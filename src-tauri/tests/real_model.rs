@@ -68,3 +68,18 @@ fn compares_devices() {
     let y = separate::Model::run(&mut engine::Demucs::load(&m, engine::Device::Processor).unwrap(), &x).unwrap();
     assert_eq!(separate::adds_up(&x, &y), Some(true));
 }
+
+/// An emulated graphics card can need minutes for one segment, so a run must stop at its limit.
+#[test]
+#[ignore]
+fn stops_at_the_time_limit() {
+    let m = setup();
+    let mut demucs = engine::Demucs::load(&m, engine::Device::Processor).unwrap();
+    let x = vec![0.1f32; 2 * separate::SEGMENT];
+    demucs.limit = Some(std::time::Duration::from_millis(100));
+    let t = Instant::now();
+    assert_eq!(separate::Model::run(&mut demucs, &x).unwrap_err(), engine::TOO_SLOW);
+    println!("stopped after {:.1} s", t.elapsed().as_secs_f32());
+    demucs.limit = None;
+    assert!(separate::Model::run(&mut demucs, &x).is_ok());
+}

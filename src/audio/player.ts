@@ -1,6 +1,10 @@
 import workletUrl from './player.worklet.ts?worker&url'
 import type { PcmStereo } from '../engine/separation/demucs'
 import { RATE } from './decode'
+import { canShare } from './shared'
+
+/** The same as in player.worklet.ts. */
+const PAGE = 1 << 16
 
 export interface Loop { start: number; end: number }
 type Listener = () => void
@@ -13,6 +17,7 @@ class Player {
   private starting: Promise<void> | null = null
   private last = { pos: 0, time: 0 }
   private pending: { tracks: Map<string, PcmStereo>; length: number } | null = null
+  private song = 0
   private levels: Record<string, number> = {}
   playing = false
   rate = 1
@@ -47,6 +52,7 @@ class Player {
       this.node.port.onmessage = (e) => {
         const m = e.data
         if (m.type === 'pos') { this.last = { pos: m.pos / RATE, time: m.time }; this.peaks = m.peaks }
+        if (m.type === 'need' && m.song === this.song) this.send(m.pages)
         if (m.type === 'ended') { this.playing = false; this.last = { pos: 0, time: 0 }; this.jump(); this.emit() }
       }
       if (this.pending) this.post(this.pending)
@@ -58,8 +64,17 @@ class Player {
     await resumed
     return ctx
   }
+  /** Copies of a few seconds of every track, for when memory cannot be shared with the audio thread. */
+  private send(pages: number[]) {
+    const tracks = [...(this.pending?.tracks.values() ?? [])]
+    for (const index of pages) {
+      const a = index * PAGE, data = tracks.map((t) => ({ l: t.l.slice(a, a + PAGE), r: t.r.slice(a, a + PAGE) }))
+      this.node?.port.postMessage({ type: 'page', song: this.song, index, data }, data.flatMap((d) => [d.l.buffer as ArrayBuffer, d.r.buffer as ArrayBuffer]))
+    }
+  }
   private post(p: { tracks: Map<string, PcmStereo>; length: number }) {
-    this.node?.port.postMessage({ type: 'load', length: p.length, tracks: [...p.tracks].map(([id, t]) => ({ id, l: t.l, r: t.r, gain: t.gain, level: this.levels[id] ?? 0 })) })
+    const paged = [...p.tracks.values()].some((t) => !(canShare && t.l.buffer instanceof SharedArrayBuffer)), none = new Int16Array(0)
+    this.node?.port.postMessage({ type: 'load', paged, song: ++this.song, length: p.length, tracks: [...p.tracks].map(([id, t]) => ({ id, l: paged ? none : t.l, r: paged ? none : t.r, gain: t.gain, level: this.levels[id] ?? 0 })) })
   }
   load(tracks: Map<string, PcmStereo>, duration: number) {
     this.duration = duration

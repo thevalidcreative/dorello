@@ -1,11 +1,14 @@
 //! ONNX Runtime, loaded from the library that ships with the app.
 use std::path::{Path, PathBuf};
-use std::sync::{Mutex, OnceLock};
-use std::time::Instant;
+use std::sync::{mpsc, Arc, Mutex, OnceLock};
+use std::time::{Duration, Instant};
 
 use ort::environment::Environment;
 use ort::ep::{CPU, WebGPU};
-use ort::session::{builder::GraphOptimizationLevel, Session};
+use ort::session::{
+    builder::{AutoDevicePolicy, GraphOptimizationLevel, SessionBuilder},
+    RunOptions, Session,
+};
 use ort::value::TensorRef;
 
 use crate::separate::{adds_up, Model, SEGMENT, STEMS};
@@ -51,11 +54,16 @@ pub fn threads() -> usize {
     sysinfo::System::physical_core_count().unwrap_or_else(|_| std::thread::available_parallelism().map_or(4, |n| n.get())).clamp(1, 16)
 }
 
+/// `ort` adds Apple's CoreML to every session unless told not to, and CoreML cannot compile the separation model.
+fn builder() -> Result<SessionBuilder, String> {
+    let env = ENV.get().ok_or("The audio engine is not loaded.")?;
+    Session::builder(env).map_err(|e| e.to_string())?.with_auto_device(AutoDevicePolicy::PreferCPU).map_err(|e| e.to_string())
+}
+
 /// A session for one of the small models.
 pub fn small(bytes: &[u8]) -> Result<Session, String> {
-    let env = ENV.get().ok_or("The audio engine is not loaded.")?;
-    let b = |e: ort::Error<ort::session::builder::SessionBuilder>| e.to_string();
-    Session::builder(env).map_err(|e| e.to_string())?.with_intra_threads(threads()).map_err(b)?.commit_from_memory(bytes).map_err(|e| e.to_string())
+    let b = |e: ort::Error<SessionBuilder>| e.to_string();
+    builder()?.with_intra_threads(threads()).map_err(b)?.commit_from_memory(bytes).map_err(|e| e.to_string())
 }
 
 pub struct Demucs {
@@ -64,15 +72,17 @@ pub struct Demucs {
     checked: u8,
     /// Seconds the last segment took.
     pub last: f32,
+    /// Stops a segment that takes longer than this.
+    pub limit: Option<Duration>,
 }
+
+pub const TOO_SLOW: &str = "it is slower than the processor";
 
 impl Demucs {
     pub fn load(model: &Path, device: Device) -> Result<Self, String> {
-        let env = ENV.get().ok_or("The audio engine is not loaded.")?;
         let e = |e: ort::Error| e.to_string();
-        let b = |e: ort::Error<ort::session::builder::SessionBuilder>| e.to_string();
-        let mut builder = Session::builder(env)
-            .map_err(e)?
+        let b = |e: ort::Error<SessionBuilder>| e.to_string();
+        let mut builder = builder()?
             .with_optimization_level(GraphOptimizationLevel::Level1)
             .map_err(b)?
             // Folding Demucs' large constants takes several gigabytes, so they are computed per run.
@@ -90,7 +100,7 @@ impl Demucs {
                 .map_err(b)?,
         };
         let session = builder.commit_from_file(model).map_err(e)?;
-        Ok(Self { session, device, checked: 0, last: 0.0 })
+        Ok(Self { session, device, checked: 0, last: 0.0, limit: None })
     }
 }
 
@@ -99,7 +109,21 @@ impl Model for Demucs {
         let t = Instant::now();
         let out = {
             let x = TensorRef::from_array_view(([1usize, 2, SEGMENT], input)).map_err(|e| e.to_string())?;
-            let y = self.session.run(ort::inputs![x]).map_err(|e| e.to_string())?;
+            let options = Arc::new(RunOptions::new().map_err(|e| e.to_string())?);
+            let (done, finished) = mpsc::channel::<()>();
+            let watch = self.limit.map(|limit| {
+                let options = options.clone();
+                std::thread::spawn(move || {
+                    let late = finished.recv_timeout(limit) == Err(mpsc::RecvTimeoutError::Timeout);
+                    late && options.terminate().is_ok()
+                })
+            });
+            let y = self.session.run_with_options(ort::inputs![x], &*options);
+            drop(done);
+            if watch.is_some_and(|w| w.join().unwrap_or(false)) {
+                return Err(TOO_SLOW.into());
+            }
+            let y = y.map_err(|e| e.to_string())?;
             let (_, data) = y[0].try_extract_tensor::<f32>().map_err(|e| e.to_string())?;
             if data.len() != STEMS.len() * 2 * SEGMENT {
                 return Err("The separation model returned an unexpected result.".into());

@@ -1,10 +1,11 @@
 # Dorello
 
-Live at <https://dorello.thevalidcreative.com>.
+Live at <https://dorello.thevalidcreative.com>. There is also a [desktop app](https://github.com/thevalidcreative/dorello/releases/latest)
+for Mac, Windows and Linux.
 
 Upload a song, split it into instruments, see every note in Do Re Mi, and play along.
 
-Everything runs in the browser. There is no server code, no account and no paid API: the host only serves files, and
+Everything runs on your own computer, in the browser or in the desktop app. There is no server code, no account and no paid API: the host only serves files, and
 the audio never leaves the computer.
 
 ## Run it
@@ -19,6 +20,31 @@ npm run preview    # serve the production build
 npm test           # unit and integration tests, about 10 seconds
 npm run lint
 ```
+
+### The desktop app
+
+Needs [Rust](https://rustup.rs) and [Tauri's system packages](https://v2.tauri.app/start/prerequisites/).
+
+```sh
+npm run desktop          # development
+npm run desktop:build    # installers in src-tauri/target/release/bundle/
+```
+
+## Website or desktop?
+
+Both are the same app and give the same notes. A `.dorello` project file moves a song between them.
+
+| | Website | Desktop |
+| --- | --- | --- |
+| Trying it, sharing it, phones | open a link | needs installing |
+| Key, chords, beat, notes, editing, practice, exports | yes | yes |
+| Splitting into instruments | in the browser, up to about 2.5 GB in the tab | natively, 2.4 GB however long the song is |
+| Splitting runs on | processor; graphics card if chosen | whichever is faster, measured once on your computer |
+| Many songs | one at a time | a queue |
+| Saved songs | browser storage | folders of WAV files in Music/Dorello; deleting uses the bin |
+
+On the same 4-core machine without a graphics card, the 36-second demo took 63–72 seconds on the website and 27 in the
+desktop app.
 
 ## What it does
 
@@ -58,6 +84,9 @@ src/engine/      analysis with no browser dependencies, so Node can test it
   drums/ rhythm/ analysis/ theory/ io/ eval/
   pipeline.ts    the order everything runs in
 src/workers/     separation and analysis off the main thread; model download and cache
+src/platform/    the bridge to the desktop app
+src-tauri/       the desktop app: native separation and models, song folders, downloads (Rust)
+e2e/             tests that click through the website and the desktop app
 src/audio/       decoding, the AudioWorklet player (time-stretching), sampled instruments
 src/state/       current project, settings, IndexedDB library, project files
 src/pages/ ui/   React interface
@@ -149,6 +178,23 @@ npm run validate -- OUT pop_G --stems         # clean stems
 - Without a graphics card, analysis takes roughly twice the length of the song (measured on 4 threads: 36 s song in 60 s,
   45 s in 79 s). There is no length limit, but songs over 10 minutes need a lot of memory and are untested.
 - The tempo is sometimes read at double or half speed. Theory has buttons to correct it.
+
+## Tests
+
+GitHub Actions runs everything on each push (`.github/workflows/test.yml`):
+
+- lint, types, and unit and integration tests
+- the website in Chromium, Firefox and WebKit, and as an iPhone and an Android phone
+- the desktop app on Linux, Windows and Mac: Rust tests, the real separation model, then the finished installer is
+  installed and the app analyses songs by itself. On Linux and Windows a script also clicks through it.
+
+```sh
+npm run test:web                                # npx playwright install first
+npm run test:desktop -- path/to/dorello         # Linux and Windows
+node scripts/selftest.mjs path/to/dorello
+```
+
+Pushing a tag such as `v1.2.0` publishes the installers as a release, but only when every test has passed.
 
 ## Deploy to Vercel
 
