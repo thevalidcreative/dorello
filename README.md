@@ -1,5 +1,7 @@
 # Dorello
 
+Live at <https://dorello.thevalidcreative.com>.
+
 Upload a song, split it into instruments, see every note in Do Re Mi, and play along.
 
 Everything runs in the browser. There is no server code, no account and no paid API: the host only serves files, and
