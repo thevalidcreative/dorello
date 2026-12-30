@@ -122,5 +122,8 @@ test('explains files and addresses it cannot open', async ({ page }) => {
   await page.goto('/zzz'); await expect(page.getByRole('heading', { name: 'There is no page here' })).toBeVisible()
   // The queue belongs to the desktop app.
   await page.goto('/queue'); await expect(page.getByRole('heading', { name: 'There is no page here' })).toBeVisible()
-  await page.goto('/'); await expect(page.getByRole('link', { name: 'desktop app' })).toHaveAttribute('href', /github\.com\/thevalidcreative\/dorello\/releases/)
+  // The link to the desktop app must never lead nowhere.
+  await page.goto('/')
+  const link = page.getByRole('link', { name: 'desktop app' })
+  if (await link.count()) expect((await page.request.get((await link.getAttribute('href'))!)).url()).toContain('/releases/tag/')
 })

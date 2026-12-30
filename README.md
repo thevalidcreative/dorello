@@ -1,7 +1,7 @@
 # Dorello
 
-Live at <https://dorello.thevalidcreative.com>. There is also a [desktop app](https://github.com/thevalidcreative/dorello/releases/latest)
-for Mac, Windows and Linux.
+Live at <https://dorello.thevalidcreative.com>. There is also a desktop app for Mac, Windows and Linux,
+which can be [built from this repository](#the-desktop-app) until its first release is published.
 
 Upload a song, split it into instruments, see every note in Do Re Mi, and play along.
 

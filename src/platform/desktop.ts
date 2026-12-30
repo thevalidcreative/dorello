@@ -4,7 +4,8 @@ import type { PcmStereo } from '../engine/separation/demucs'
 import type { Project } from '../state/types'
 
 export const desktop = '__TAURI_INTERNALS__' in globalThis
-export const RELEASES = 'https://github.com/thevalidcreative/dorello/releases/latest'
+/** The website shows this link once it is set, which should be when the first release is out. */
+export const RELEASES: string | null = null
 
 export type Device = 'processor' | 'graphics'
 export interface Verdict { processor: number | null; graphics: number | null; problem: string | null }
